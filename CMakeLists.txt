@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(SunwardScriptHook VERSION 0.4.7 LANGUAGES CXX)
+project(SunwardScriptHook VERSION 0.4.8 LANGUAGES CXX)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "Script Hook VI requires Windows x64")
 endif()
@@ -109,7 +109,7 @@ if(BUILD_TESTING)
     target_compile_options(game_version_probe PRIVATE /EHsc)
   endif()
   add_test(NAME game_version_logging
-    COMMAND game_version_probe "$<TARGET_FILE:game_version_fixture>")
+    COMMAND game_version_probe "$<TARGET_FILE:game_version_fixture>" "$<TARGET_FILE:example_script>")
   set_tests_properties(game_version_logging PROPERTIES TIMEOUT 30)
 
   add_library(monitor_bridge_fixture MODULE tests/monitor_bridge_fixture.cpp)

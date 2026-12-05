@@ -308,3 +308,14 @@ SUNWARD_CAP_GAME_THREAD compatibility name denotes the Hook owner callback
 thread; it does not certify exclusive ownership of all game simulation state.
 Entity, Player and World APIs remain unavailable until their ABI, threading
 and object-lifetime contracts are verified.
+
+## Live session health (0.4.8)
+
+Host::get_stats(SunwardHookStatsV3&) requests the complete size-negotiated
+ABI-1 statistics tail. On older V1/V2 hosts it returns UNSUPPORTED and clears
+the output. Use SunwardHookStatsV2 if the new version is not available.
+session_flags distinguish active lifecycle, completed frame observation,
+received input and the latest input's availability. Age values are measured
+in monotonic milliseconds; SUNWARD_SESSION_AGE_UNKNOWN means no observation.
+The snapshot is best-effort, not an atomic simulation-state transaction.
+The immutable guest API integration snapshot is intentionally separate.

@@ -104,16 +104,18 @@ UINT window_dpi(HWND window) noexcept {
 }
 
 StatusText read_status(const Context& state) {
-    SunwardHookStatsV2 stats{};
-    stats.v1.size = sizeof(stats);
+    SunwardHookStatsV3 stats{};
+    stats.v2.v1.size = sizeof(stats);
     const bool available = state.reader
-        && state.reader(&stats.v1, sizeof(stats)) == SUNWARD_OK;
-    auto result=describe(available ? &stats : nullptr, state.settings.detailed,
+        && state.reader(&stats.v2.v1, sizeof(stats)) == SUNWARD_OK;
+    auto result=describe(available ? &stats.v2 : nullptr, state.settings.detailed,
         state.settings.toggle_key, state.settings.show_activity);
     if(state.settings.game_version[0])
         result.game=std::wstring(L"Executable PE: ")+state.settings.game_version;
     if(state.settings.api_summary[0])
         result.api=state.settings.api_summary;
+    if(state.settings.show_health)
+        result.health=describe_health(available?&stats:nullptr);
     return result;
 }
 
@@ -274,7 +276,7 @@ void overlay_loop(Context& state) {
                 || updated.summary != text.summary || updated.activity != text.activity
                 || updated.detail != text.detail
                 || updated.hint != text.hint || updated.game != text.game
-                || updated.api != text.api || updated.warning != text.warning;
+                || updated.api != text.api || updated.health != text.health || updated.warning != text.warning;
             text = std::move(updated);
             next_status_ms = now + 1000;
         }

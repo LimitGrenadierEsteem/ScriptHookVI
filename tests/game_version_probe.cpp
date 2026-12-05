@@ -35,7 +35,7 @@ std::string log_text(const fs::path& path) {
 void assert_contains(const std::string& data, const char* text) {
     REQUIRE(data.find(text) != std::string::npos);
 }
-void tests(const fs::path& fixture_executable) {
+void tests(const fs::path& fixture_executable, const fs::path& fixture_plugin) {
     Fixture fixture;
     const auto game = fixture.root / L"GTA6.exe";
     REQUIRE(fs::copy_file(fixture_executable, game));
@@ -85,7 +85,7 @@ void tests(const fs::path& fixture_executable) {
     { std::ofstream out(fixture.root/L"scripts"/L"version-dependent.asi.json");
       out<<R"({"schema":3,"id":"version-dependent","version":"1.0.0","game_file_versions":["9.9.9.9"]})"; }
     const auto build_script=fixture.root/L"scripts"/L"z-build-dependent.asi";
-    { std::ofstream out(build_script); out<<"intentionally invalid ASI"; }
+    REQUIRE(fs::copy_file(fixture_plugin,build_script));
     { std::ofstream out(fixture.root/L"scripts"/L"z-build-dependent.asi.json");
       out<<R"({"schema":4,"id":"build-dependent","version":"1.0.0","game_builds":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]})"; }
     REQUIRE(SunwardHookInitialize(fixture.root.c_str()) == SUNWARD_OK);
@@ -94,7 +94,8 @@ void tests(const fs::path& fixture_executable) {
     REQUIRE(module.state==SUNWARD_MODULE_GAME_VERSION_REJECTED && module.win32_error==0);
     SunwardModuleInfoV1 build_module{};
     REQUIRE(SunwardHookGetModuleInfo(1,&build_module,sizeof(build_module))==SUNWARD_OK);
-    REQUIRE(build_module.state==SUNWARD_MODULE_LOAD_FAILED);
+    REQUIRE(build_module.state==SUNWARD_MODULE_ACTIVE);
+    REQUIRE(SunwardHookLoadedCount()==1);
     REQUIRE(SunwardHookConfigureGameExecutable(game.c_str()) == SUNWARD_BUSY);
     REQUIRE(SunwardHookConfigureGameIntegration(&integration)==SUNWARD_BUSY);
     SunwardGameIntegrationV1 observed{};
@@ -119,7 +120,7 @@ void tests(const fs::path& fixture_executable) {
     assert_contains(log, "ExecutableFileVersion: 3.6.1.42");
     assert_contains(log, "ProductVersion: 3.6.1.42");
     assert_contains(log, "selected executable PE VERSIONINFO");
-    assert_contains(log, "Hook: 0.4.7");
+    assert_contains(log, "Hook: 0.4.8");
     assert_contains(log, "Guest build BLAKE3: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     assert_contains(log, "Imports=587/587 (HLE=93, Host=456, Title=38, Missing=0)");
     assert_contains(log, "Game/runtime API binding and adapter evidence:");
@@ -129,9 +130,10 @@ void tests(const fs::path& fixture_executable) {
     assert_contains(log, "Architecture: x64");
     assert_contains(log, "PID: ");
     assert_contains(log, "initialization OK");
-    assert_contains(log, "Script Hook VI 0.4.7 loaded");
+    assert_contains(log, "Script Hook VI 0.4.8 loaded");
     assert_contains(log, "Executable version compatibility: REJECTED");
     assert_contains(log, "Guest build compatibility: MATCH");
+    assert_contains(log, "Script Hook VI SDK lifecycle example initialized");
     assert_contains(log, "Guest DLL dependencies: 1 modules");
 
     // Same root with an unversioned EXE: do not make up a game version.
@@ -178,8 +180,8 @@ void tests(const fs::path& fixture_executable) {
 
 int wmain(int argc, wchar_t** argv) {
     try {
-        REQUIRE(argc == 2);
-        tests(argv[1]);
+        REQUIRE(argc == 3);
+        tests(argv[1],argv[2]);
         std::cout << "In-process game EXE version and log verification PASS ("
             << checks << " assertions)\n";
         return 0;

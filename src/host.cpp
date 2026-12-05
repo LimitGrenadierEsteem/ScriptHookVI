@@ -235,6 +235,27 @@ extern "C" int32_t __cdecl SunwardHookGetStats(SunwardHookStatsV1* out,uint32_t 
         v2->services_called = services_called.load();
         v2->v1.size = sizeof(SunwardHookStatsV2);
     }
+    if(out_size>=sizeof(SunwardHookStatsV3)){
+        auto* v3=reinterpret_cast<SunwardHookStatsV3*>(out);
+        v3->session_flags=0;v3->reserved=0;
+        v3->session_uptime_ms=0;v3->completed_ticks=0;v3->input_publications=0;
+        v3->last_tick_age_ms=SUNWARD_SESSION_AGE_UNKNOWN;
+        v3->last_input_age_ms=SUNWARD_SESSION_AGE_UNKNOWN;
+        if(owner.load(std::memory_order_acquire)){
+            v3->session_flags=SUNWARD_SESSION_ACTIVE;
+            const auto start=session_started_ms.load(std::memory_order_relaxed);
+            const auto now=GetTickCount64();
+            v3->session_uptime_ms=now>=start?now-start:0;
+            v3->completed_ticks=completed_ticks.load(std::memory_order_acquire);
+            if(v3->completed_ticks){
+                const auto last=last_tick_ms.load(std::memory_order_acquire);
+                v3->session_flags|=SUNWARD_SESSION_FRAME_OBSERVED;
+                v3->last_tick_age_ms=now>=last?now-last:0;
+            }
+            input_health(*v3);
+        }
+        v3->v2.v1.size=sizeof(SunwardHookStatsV3);
+    }
     return SUNWARD_OK;
 }
 extern "C" int32_t __cdecl SunwardHookGetModuleInfo(uint32_t index,SunwardModuleInfoV1* out,uint32_t out_size){
@@ -395,6 +416,8 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
             swprintf_s(api_summary,L"API %u/%u bound | %u reported",
                 total-missing,total,bit_count(integration.features));
             wcsncpy_s(overlay_settings.api_summary,_countof(overlay_settings.api_summary),api_summary,_TRUNCATE);
+        }else{
+            wcscpy_s(overlay_settings.api_summary,L"Guest API report unavailable");
         }
         if (!sunward::status_overlay::start(SunwardHookGetStats, game_directory,
                 &overlay_settings)) {
@@ -416,6 +439,7 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
         if(owner.load())clear_modules();
         publish_identity({});
         publish_integration({});
+        reset_input_snapshot();
         sunward::log::close();
         owner.store(0,std::memory_order_release);
         return SUNWARD_INTERNAL_ERROR;
@@ -426,6 +450,6 @@ extern "C" int32_t __cdecl SunwardHookShutdown(){
     const auto thread=owner.load(std::memory_order_acquire);
     if(!thread)return quarantined.load()?SUNWARD_INTERNAL_ERROR:SUNWARD_NOT_READY;
     if(thread!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
-    sunward::status_overlay::stop();clear_modules();publish_identity({});publish_integration({});sunward::log::message(L"Script Hook shutdown");sunward::log::close();owner.store(0,std::memory_order_release);
+    sunward::status_overlay::stop();clear_modules();publish_identity({});publish_integration({});reset_input_snapshot();sunward::log::message(L"Script Hook shutdown");sunward::log::close();owner.store(0,std::memory_order_release);
     return quarantined.load()?SUNWARD_INTERNAL_ERROR:SUNWARD_OK;
 }

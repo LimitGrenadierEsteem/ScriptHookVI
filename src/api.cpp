@@ -13,6 +13,8 @@ namespace sunward::host {
 namespace {
 std::mutex input_mutex;
 SunwardInputSnapshotV1 latest_input{};
+uint64_t input_publications=0, last_input_ms=0;
+bool input_available_seen=false;
 thread_local uint32_t service_depth = 0;
 thread_local bool monitor_configuring = false;
 // Match the context against a host-established callback before touching it.
@@ -280,6 +282,20 @@ int32_t __cdecl query_api(void* context, const wchar_t* name, uint32_t major,
 void reset_input_snapshot() {
     std::lock_guard<std::mutex> lock(input_mutex);
     latest_input = {};
+    input_publications=0;
+    last_input_ms=0;
+    input_available_seen=false;
+}
+
+void input_health(SunwardHookStatsV3& stats) {
+    std::lock_guard<std::mutex> lock(input_mutex);
+    stats.input_publications=input_publications;
+    if(input_publications){
+        stats.session_flags|=SUNWARD_SESSION_INPUT_OBSERVED;
+        const auto now=GetTickCount64();
+        stats.last_input_age_ms=now>=last_input_ms?now-last_input_ms:0;
+        if(latest_input.available)stats.session_flags|=SUNWARD_SESSION_INPUT_AVAILABLE;
+    }
 }
 
 int32_t __cdecl get_input_snapshot(void* context, SunwardInputSnapshotV1* out, uint32_t out_size) {
@@ -356,11 +372,21 @@ int32_t publish_input_snapshot(const SunwardInputSnapshotV1* snapshot) {
     if (!snapshot || snapshot->size < sizeof(SunwardInputSnapshotV1) || snapshot->version != 1
         || snapshot->key_count > 64 || snapshot->connected_pads > 4)
         return SUNWARD_INVALID_ARGUMENT;
-    std::lock_guard<std::mutex> lock(input_mutex);
-    latest_input = *snapshot;
-    // Future publishers may append fields. The V1 reader receives only this
-    // known prefix, so its reported size must describe the bytes we copy.
-    latest_input.size = sizeof(latest_input);
+    bool first_available=false;
+    {
+        std::lock_guard<std::mutex> lock(input_mutex);
+        latest_input = *snapshot;
+        // Future publishers may append fields. The V1 reader receives only this
+        // known prefix, so its reported size must describe the bytes we copy.
+        latest_input.size = sizeof(latest_input);
+        if(owner.load(std::memory_order_acquire)){
+            ++input_publications;
+            last_input_ms=GetTickCount64();
+            first_available=latest_input.available&&!input_available_seen;
+            input_available_seen=input_available_seen||latest_input.available!=0;
+        }
+    }
+    if(first_available)log::message(L"Session health: first available input snapshot received");
     return SUNWARD_OK;
 }
 }

@@ -1,6 +1,6 @@
-# Script Hook VI 0.4.5 (ABI 1)
+# Script Hook VI 0.4.8 (ABI 1)
 
-> **Development snapshot (0.4.7, work in progress).** The host Release build and isolated SDK tests pass (22 passed, 1 interactive keyboard test skipped because the desktop denied foreground focus). Runtime integration and in-game validation are still pending. This is a development snapshot, not an installed game release.
+> **Version 0.4.8.** The Windows x64 host Release build passed all 23 CTest checks, including the interactive keyboard test. The installed host and its existing ASIs were updated together. The new session-health telemetry was tested in isolation; a real game-session check of 0.4.8 is still pending. The separate runtime and game are not distributed in this repository.
 
 This independent checkout contains the ScriptHook host, CDK/SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
@@ -516,3 +516,19 @@ object lifetime, thread ownership and build guards are independently verified.
 The optional ABI-1 integration report records measured import-binding evidence and runtime adapter status. It is not a callable private gameplay interface. Entity, Player, World, Script VM and game events are reserved extension queries; they return NOT_READY and their capabilities stay unset until a verified native implementation is available.
 
 The deterministic Developer Console test checks commands, history, completion, native rendering, resource lifetime and reload. The separate developer_console_keyboard test requires an interactive foreground window. CTest marks it skipped if Windows does not grant that prerequisite; a skip is not a keyboard pass. After the test starts, lost focus fails it and prevents further keyboard input.
+
+### Script Hook VI 0.4.8 - live session health
+
+The existing ABI-1 statistics export now negotiates SunwardHookStatsV3.
+The new tail reports session uptime, completed Tick callbacks, input publication
+count, and monotonic age of the last completed Tick and last received input
+snapshot. This is measured Hook activity, not game FPS or proof of healthy
+gameplay simulation. Missing observations use SUNWARD_SESSION_AGE_UNKNOWN.
+A stopped session reports no live flags. Earlier V1/V2 readers remain supported.
+
+The status card can display Frame: WAIT/LIVE/STALE and Input:
+WAIT/LIVE/UNAVAILABLE/STALE. STALE means no observation within 2.5 seconds,
+not necessarily a frozen game. Set ShowHealth=0 under [Overlay] to hide the
+extra row. Existing configuration files remain unchanged. The log records the
+first completed Tick and first available input snapshot, without storing keys
+or controller contents. Private gameplay APIs still return NOT_READY.

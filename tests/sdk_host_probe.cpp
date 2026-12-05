@@ -32,8 +32,8 @@ int32_t __cdecl toggle(uint32_t enabled) {
 }
 int32_t __cdecl stats(SunwardHookStatsV1* output, uint32_t size) {
     enter(&module_token);
-    REQUIRE(output && (size == sizeof(*output) || size == sizeof(SunwardHookStatsV2)));
-    output->size = size;
+    REQUIRE(output && (size == sizeof(*output) || size == sizeof(SunwardHookStatsV2) || size == sizeof(SunwardHookStatsV3)));
+    output->size = size==sizeof(SunwardHookStatsV3)?sizeof(SunwardHookStatsV2):size;
     output->abi = SUNWARD_SCRIPT_ABI;
     return callback_result;
 }
@@ -118,6 +118,8 @@ int main() {
         SunwardHookStatsV1 v1{}; SunwardHookStatsV2 v2{};
         REQUIRE(host.get_stats(v1) == SUNWARD_OK && v1.size == sizeof(v1));
         REQUIRE(host.get_stats(v2) == SUNWARD_OK && v2.v1.size == sizeof(v2));
+        SunwardHookStatsV3 v3{};
+        REQUIRE(host.get_stats(v3)==SUNWARD_UNSUPPORTED && v3.v2.v1.size==0);
         REQUIRE(host.is_game_thread(on_game_thread) == SUNWARD_OK && on_game_thread);
         game_thread_value = 0;
         REQUIRE(host.is_game_thread(on_game_thread) == SUNWARD_OK && !on_game_thread);

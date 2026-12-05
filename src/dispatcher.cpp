@@ -66,5 +66,8 @@ extern "C" int32_t __cdecl SunwardHookTick(double dt) {
     const auto elapsed = elapsed_us(began);
     tick_total_us.fetch_add(elapsed, std::memory_order_relaxed);
     max_value(tick_max_us, elapsed);
+    last_tick_ms.store(GetTickCount64(),std::memory_order_release);
+    if(completed_ticks.fetch_add(1,std::memory_order_acq_rel)==0)
+        sunward::log::message(L"Session health: first Hook Tick completed");
     return SUNWARD_OK;
 }

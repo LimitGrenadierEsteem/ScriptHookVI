@@ -6,6 +6,7 @@ std::atomic<bool> busy{false};
 std::atomic<uint32_t> count{0}, discovered{0}, rejected{0}, tick_active{0}, quarantined{0};
 Counter ticks{0}, callbacks{0}, callback_errors{0}, tick_total_us{0}, tick_max_us{0};
 Counter tasks_queued{0}, tasks_executed{0}, task_errors{0}, services_called{0};
+Counter session_started_ms{0}, completed_ticks{0}, last_tick_ms{0};
 thread_local Module* current_module = nullptr;
 
 
@@ -25,6 +26,9 @@ void quarantine(Module& m,SunwardModuleInfoV1& r) {
 }
 void reset_stats(){
     for(auto* c:{&ticks,&callbacks,&callback_errors,&tick_total_us,&tick_max_us,&tasks_queued,&tasks_executed,&task_errors,&services_called})c->store(0,std::memory_order_relaxed);
+    completed_ticks.store(0,std::memory_order_relaxed);
+    last_tick_ms.store(0,std::memory_order_relaxed);
+    session_started_ms.store(GetTickCount64(),std::memory_order_relaxed);
     discovered.store(0);rejected.store(0);tick_active.store(0);count.store(0);
 }
 void load_script(const fs::path& path,size_t index) {

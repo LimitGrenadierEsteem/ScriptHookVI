@@ -76,7 +76,7 @@ std::string initial_configuration(const Settings& settings) {
     std::string ascii_key;
     ascii_key.reserve(key.size());
     for (const wchar_t character : key) ascii_key.push_back(static_cast<char>(character));
-    return "; Script Hook VI 0.4.5 configuration.\r\n"
+    return "; Script Hook VI 0.4.8 configuration.\r\n"
         "; Created beside ScriptHookVI.dll on successful initialization.\r\n"
         "; Edit this file, then restart the game. Existing files are preserved.\r\n"
         "; Missing or invalid values use built-in defaults.\r\n"
@@ -87,6 +87,8 @@ std::string initial_configuration(const Settings& settings) {
         + std::to_string(settings.detailed ? 1 : 0)
         + "\r\n; 1 shows ASI/task/service activity.\r\nShowActivity="
         + std::to_string(settings.show_activity ? 1 : 0)
+        + "\r\n; 1 shows observed frame and input freshness.\r\nShowHealth="
+        + std::to_string(settings.show_health ? 1 : 0)
         + "\r\n; Hide/show key: F1..F24, A..Z, 0..9, HOME, END, INSERT, DELETE,\r\n"
           "; PAGEUP, PAGEDOWN, PAUSE, SPACE, ESCAPE, TAB or SCROLLLOCK.\r\n"
           "; Input is accepted only while the game window has focus.\r\nToggleKey="
@@ -179,6 +181,7 @@ Settings load_settings(const wchar_t* config_directory) noexcept {
         result.enabled = read_number(path, L"Enabled", 1, 0, 1) != 0;
         result.detailed = read_number(path, L"Detailed", 0, 0, 1) != 0;
         result.show_activity = read_number(path, L"ShowActivity", 1, 0, 1) != 0;
+        result.show_health = read_number(path, L"ShowHealth", 1, 0, 1) != 0;
         result.start_visible = read_number(path, L"StartVisible", 1, 0, 1) != 0;
         result.toggle_key = read_key(path, result.toggle_key);
         result.margin = read_number(path, L"Margin", result.margin, 0, 96);
@@ -259,6 +262,20 @@ StatusText describe(const SunwardHookStatsV2* stats, bool detailed,
             + L" | Errors " + count_label(errors, 99);
     }
     return result;
+}
+
+std::wstring describe_health(const SunwardHookStatsV3* stats) {
+    if(!stats||stats->v2.v1.size<sizeof(*stats)||stats->v2.v1.abi!=SUNWARD_SCRIPT_ABI)
+        return L"Frame / input: no telemetry";
+    const auto flags=stats->session_flags;
+    if(!(flags&SUNWARD_SESSION_ACTIVE))return L"Session: inactive";
+    constexpr uint64_t fresh_ms=2500;
+    const auto* frame=!(flags&SUNWARD_SESSION_FRAME_OBSERVED)?L"WAIT":
+        stats->last_tick_age_ms>fresh_ms?L"STALE":L"LIVE";
+    const auto* input=!(flags&SUNWARD_SESSION_INPUT_OBSERVED)?L"WAIT":
+        stats->last_input_age_ms>fresh_ms?L"STALE":
+        (flags&SUNWARD_SESSION_INPUT_AVAILABLE)?L"LIVE":L"UNAVAILABLE";
+    return std::wstring(L"Frame: ")+frame+L" | Input: "+input;
 }
 
 } // namespace sunward::status_overlay

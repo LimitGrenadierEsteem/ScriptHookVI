@@ -1,4 +1,4 @@
-; Script Hook VI 0.4.5 configuration.
+; Script Hook VI 0.4.8 configuration.
 ; A commented ScriptHookVI.ini is created beside the DLL on successful startup.
 ; The usual location is <game>/extra/ScriptHookVI.ini. Edit it and restart the game.
 ; Existing files and user comments are preserved. Missing/invalid keys use defaults.
@@ -11,6 +11,8 @@ Enabled=1
 Detailed=0
 ; 1 shows ASI discovery and cumulative task/service counters.
 ShowActivity=1
+; 1 shows frame and input freshness from actual Hook callbacks.
+ShowHealth=1
 ; Hide/show key: F1..F24, A..Z, 0..9, HOME, END, INSERT, DELETE, PAGEUP,
 ; PAGEDOWN, PAUSE, SPACE, ESCAPE, TAB or SCROLLLOCK. Case is ignored.
 ; It toggles once per fresh press while the game window has focus.

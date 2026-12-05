@@ -71,6 +71,8 @@ extern std::atomic<SunwardMonitorConfigureFn> monitor_configure;
 extern std::atomic<uint32_t> count, discovered, rejected, tick_active, quarantined;
 extern Counter ticks, callbacks, callback_errors, tick_total_us, tick_max_us;
 extern Counter tasks_queued, tasks_executed, task_errors, services_called;
+extern Counter session_started_ms, completed_ticks, last_tick_ms;
+void input_health(SunwardHookStatsV3& stats);
 extern thread_local Module* current_module;
 struct CallbackScope {
     Module* previous;

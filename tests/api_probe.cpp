@@ -17,6 +17,12 @@ int wmain(int argc, wchar_t** argv) {
     struct Cleanup { fs::path path; ~Cleanup(){ std::error_code e; fs::remove_all(path,e); } } cleanup{root};
     CHECK(SunwardHookInitialize(root.c_str()) == SUNWARD_OK);
     CHECK(SunwardHookLoadedCount() == 1);
+    SunwardHookStatsV3 health{};
+    CHECK(SunwardHookGetStats(&health.v2.v1,sizeof(health))==SUNWARD_OK);
+    CHECK(health.v2.v1.size==sizeof(health));
+    CHECK(health.session_flags==SUNWARD_SESSION_ACTIVE);
+    CHECK(health.last_tick_age_ms==SUNWARD_SESSION_AGE_UNKNOWN
+        && health.last_input_age_ms==SUNWARD_SESSION_AGE_UNKNOWN);
     HMODULE fixture = LoadLibraryW(installed.c_str());
     CHECK(fixture != nullptr);
     using Order = uint32_t (__cdecl*)(uint32_t);
@@ -45,6 +51,13 @@ int wmain(int argc, wchar_t** argv) {
     for (uint32_t i=0;i<8;++i) CHECK(SunwardHookTick(1.0/60.0) == SUNWARD_OK);
     SunwardHookStatsV2 stats{};
     CHECK(SunwardHookGetStats(&stats.v1,sizeof(stats)) == SUNWARD_OK);
+    CHECK(stats.v1.size==sizeof(stats));
+    CHECK(SunwardHookGetStats(&health.v2.v1,sizeof(health))==SUNWARD_OK);
+    CHECK(health.session_flags==(SUNWARD_SESSION_ACTIVE|SUNWARD_SESSION_FRAME_OBSERVED
+        |SUNWARD_SESSION_INPUT_OBSERVED|SUNWARD_SESSION_INPUT_AVAILABLE));
+    CHECK(health.completed_ticks==8 && health.input_publications==1);
+    CHECK(health.last_tick_age_ms!=SUNWARD_SESSION_AGE_UNKNOWN
+        && health.last_input_age_ms!=SUNWARD_SESSION_AGE_UNKNOWN);
     CHECK(stats.v1.ticks == 8);
     CHECK(stats.v1.callbacks == 8);
     CHECK(stats.tasks_queued == SUNWARD_TASK_QUEUE_CAPACITY);
@@ -58,7 +71,14 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(module.v1.ticks == 8);
     CHECK(module.task_calls == SUNWARD_TASK_QUEUE_CAPACITY);
     CHECK(module.service_calls == 8);
+    input.available=0;
+    CHECK(SunwardHookPublishInput(&input)==SUNWARD_OK);
+    CHECK(SunwardHookGetStats(&health.v2.v1,sizeof(health))==SUNWARD_OK);
+    CHECK(health.input_publications==2 && !(health.session_flags&SUNWARD_SESSION_INPUT_AVAILABLE));
     CHECK(SunwardHookShutdown() == SUNWARD_OK);
+    CHECK(SunwardHookGetStats(&health.v2.v1,sizeof(health))==SUNWARD_OK);
+    CHECK(health.session_flags==0 && health.input_publications==0 && health.completed_ticks==0);
+    CHECK(health.last_tick_age_ms==SUNWARD_SESSION_AGE_UNKNOWN);
     FreeLibrary(fixture);
     std::cout << "GameThread, worker enqueue, bounded priority scheduler, service registry and profiler PASS\\n";
     return 0;

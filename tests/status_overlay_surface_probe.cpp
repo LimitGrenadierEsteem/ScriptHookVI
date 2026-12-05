@@ -15,7 +15,7 @@ using sunward::status_overlay::StatusText;
 
 StatusText sample_text(bool detailed = false) {
     StatusText text;
-    text.status = L"v0.4.7 | ABI 1 | LOADED";
+    text.status = L"v0.4.8 | ABI 1 | LOADED";
     text.summary = L"Loaded 2 ASI | Tick-active 2";
     text.activity = L"Found 3 | Tasks 7/9 | Svc 4";
     if (detailed) text.detail = L"Rejected 0 | Quarantined 0 | Errors 0";
@@ -69,7 +69,7 @@ bool check_surface(UINT requested_dpi, bool summary, bool detailed) {
     const int dot_x = MulDiv(18, static_cast<int>(dpi), 96);
     const int dot_y = MulDiv(33, static_cast<int>(dpi), 96);
     const auto green = pixel(surface, dot_x, dot_y);
-    text.status = L"v0.4.7 | ABI 1 | CHECK LOG";
+    text.status = L"v0.4.8 | ABI 1 | CHECK LOG";
     text.warning = true;
     if (detailed) text.detail = L"Rejected 1 | Quarantined 0 | Errors 0";
     REQUIRE(surface.render(requested_dpi, text, 128));
@@ -82,8 +82,8 @@ bool check_surface(UINT requested_dpi, bool summary, bool detailed) {
 bool check_independent_rows(UINT dpi) {
     Surface surface;
     StatusText blank;
-    // Spaces reserve both information rows without drawing any glyphs.
-    blank.status = blank.summary = blank.activity = blank.detail = blank.hint = L" ";
+    // Spaces reserve all information rows without drawing any glyphs.
+    blank.status = blank.game = blank.api = blank.health = blank.summary = blank.activity = blank.detail = blank.hint = L" ";
     REQUIRE(surface.render(dpi, blank));
     const int width = surface.width();
     const int height = surface.height();
@@ -95,10 +95,13 @@ bool check_independent_rows(UINT dpi) {
     };
     const Row rows[] = {
         {&StatusText::status, 23, 43},
-        {&StatusText::summary, 46, 64},
-        {&StatusText::activity, 64, 82},
-        {&StatusText::detail, 82, 100},
-        {&StatusText::hint, 111, 127},
+        {&StatusText::game, 46, 64},
+        {&StatusText::api, 64, 82},
+        {&StatusText::health, 82, 100},
+        {&StatusText::summary, 100, 118},
+        {&StatusText::activity, 118, 136},
+        {&StatusText::detail, 136, 154},
+        {&StatusText::hint, 165, 181},
     };
     for (const auto& row : rows) {
         auto text = blank;
@@ -130,9 +133,9 @@ bool check_independent_rows(UINT dpi) {
     REQUIRE(surface.render(dpi, text));
     const std::vector<std::uint32_t> with_hint(surface.pixels(),
         surface.pixels() + static_cast<std::size_t>(width) * height);
-    text.status = text.summary = text.activity = text.detail = std::wstring(300, L'W');
+    text.status = text.game = text.api = text.health = text.summary = text.activity = text.detail = std::wstring(300, L'W');
     REQUIRE(surface.render(dpi, text));
-    const int footer_top = MulDiv(105, static_cast<int>(dpi), 96);
+    const int footer_top = MulDiv(159, static_cast<int>(dpi), 96);
     for (int y = footer_top; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const auto offset = static_cast<std::size_t>(y) * width + x;

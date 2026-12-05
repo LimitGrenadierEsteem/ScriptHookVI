@@ -112,7 +112,8 @@ bool Surface::render(UINT dpi, const StatusText& text, BYTE opacity) noexcept {
         + static_cast<unsigned>(!text.activity.empty())
         + static_cast<unsigned>(!text.detail.empty())
         + static_cast<unsigned>(!text.game.empty())
-        + static_cast<unsigned>(!text.api.empty());
+        + static_cast<unsigned>(!text.api.empty())
+        + static_cast<unsigned>(!text.health.empty());
     const int content_bottom = 46 + 18 * static_cast<int>(information_rows);
     const int width = MulDiv(340, static_cast<int>(dpi), 96);
     const int height = MulDiv(content_bottom + 34, static_cast<int>(dpi), 96);
@@ -216,6 +217,13 @@ bool Surface::render(UINT dpi, const StatusText& text, BYTE opacity) noexcept {
             static_cast<float>(width) - 28.0f * scale, 18.0f * scale);
         if (!check(graphics.DrawString(text.api.c_str(), -1, &detail_font,
                 api_rect, &format, &detail_brush))) return false;
+        row_top += 18.0f;
+    }
+    if (!text.health.empty()) {
+        const Gdiplus::RectF health_rect(14.0f * scale, row_top * scale,
+            static_cast<float>(width) - 28.0f * scale, 18.0f * scale);
+        if (!check(graphics.DrawString(text.health.c_str(), -1, &detail_font,
+            health_rect, &format, &detail_brush))) return false;
         row_top += 18.0f;
     }
     if (!text.summary.empty()) {

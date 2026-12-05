@@ -13,6 +13,7 @@ struct Settings {
     bool enabled = true;
     bool detailed = false;
     bool show_activity = true;
+    bool show_health = true;
     bool start_visible = true;
     unsigned toggle_key = 0x72; // F3; only foreground rising edges toggle.
     unsigned margin = 12; // Device-independent pixels, scaled with the game DPI.
@@ -42,6 +43,7 @@ struct StatusText {
     std::wstring hint;
     std::wstring game;
     std::wstring api;
+    std::wstring health;
     bool warning = false;
 };
 
@@ -50,6 +52,9 @@ struct StatusText {
 // in compact mode. A null/invalid snapshot never produces invented zero metrics.
 StatusText describe(const SunwardHookStatsV2* stats, bool detailed,
     unsigned toggle_key = 0x72, bool show_activity = true);
+
+// Local callback freshness; it is not game FPS or proof of a stalled simulation.
+std::wstring describe_health(const SunwardHookStatsV3* stats);
 
 using VisibilityToggle = sunward::sdk::VisibilityToggle;
 using RevealAnimation = sunward::sdk::RevealAnimation;

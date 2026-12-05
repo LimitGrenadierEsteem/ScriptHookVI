@@ -51,7 +51,7 @@ bool defaults(const Settings& settings) {
         && settings.start_visible && settings.toggle_key == VK_F3
         && settings.margin == 12 && settings.opacity == 224
         && settings.animation_duration_ms == 200
-        && settings.show_activity && settings.animation_mode == sunward::sdk::RevealStyle::unfold;
+        && settings.show_activity && settings.show_health && settings.animation_mode == sunward::sdk::RevealStyle::unfold;
 }
 
 std::string read_file(const fs::path& path) {
@@ -187,7 +187,7 @@ void configuration_creation_cases() {
     const auto generated = read_file(path);
     for (const auto* key : {"[Overlay]", "Enabled=1", "Detailed=0", "ToggleKey=F3",
             "StartVisible=1", "Margin=12", "Opacity=224", "AnimationDurationMs=200",
-            "ShowActivity=1", "AnimationMode=unfold"})
+            "ShowActivity=1", "ShowHealth=1", "AnimationMode=unfold"})
         REQUIRE(generated.find(key) != std::string::npos);
     REQUIRE(defaults(load_settings(module.c_str())));
     REQUIRE(defaults(prepare_settings(module.c_str(), nullptr)));
@@ -196,7 +196,7 @@ void configuration_creation_cases() {
     const std::string customized = "; user comments are retained byte-for-byte\r\n"
         "[Overlay]\r\nEnabled=0\r\nDetailed=1\r\nToggleKey=Insert\r\n"
         "StartVisible=0\r\nMargin=30\r\nOpacity=180\r\nAnimationDurationMs=400\r\n"
-         "ShowActivity=0\r\nAnimationMode=fade\r\n"
+         "ShowActivity=0\r\nShowHealth=0\r\nAnimationMode=fade\r\n"
         "[OtherSettings]\r\nKeepThis=value\r\n";
     const auto adjacent = fixture.write(L"adjacent", customized);
     const auto legacy = fixture.write(L"legacy", "[Overlay]\nToggleKey=F12\nMargin=42\n");
@@ -204,7 +204,7 @@ void configuration_creation_cases() {
     REQUIRE(!settings.enabled && settings.detailed && !settings.start_visible);
     REQUIRE(settings.toggle_key == VK_INSERT && settings.margin == 30
         && settings.opacity == 180 && settings.animation_duration_ms == 400
-        && !settings.show_activity && settings.animation_mode == sunward::sdk::RevealStyle::fade);
+        && !settings.show_activity && !settings.show_health && settings.animation_mode == sunward::sdk::RevealStyle::fade);
     REQUIRE(read_file(adjacent / L"ScriptHookVI.ini") == customized);
 
     const auto migration = fixture.directory / L"migration";
@@ -271,8 +271,23 @@ void status_cases() {
     stats.tasks_executed = 7;
     stats.services_called = 4;
     stats.v1.tick_active = 1;
+    SunwardHookStatsV3 health{};
+    REQUIRE(describe_health(nullptr)==L"Frame / input: no telemetry");
+    health.v2.v1.size=sizeof(health);health.v2.v1.abi=SUNWARD_SCRIPT_ABI;
+    REQUIRE(describe_health(&health)==L"Session: inactive");
+    health.session_flags=SUNWARD_SESSION_ACTIVE;
+    REQUIRE(describe_health(&health)==L"Frame: WAIT | Input: WAIT");
+    health.session_flags|=SUNWARD_SESSION_FRAME_OBSERVED|SUNWARD_SESSION_INPUT_OBSERVED;
+    health.last_tick_age_ms=100;health.last_input_age_ms=100;
+    REQUIRE(describe_health(&health)==L"Frame: LIVE | Input: UNAVAILABLE");
+    health.session_flags|=SUNWARD_SESSION_INPUT_AVAILABLE;
+    REQUIRE(describe_health(&health)==L"Frame: LIVE | Input: LIVE");
+    health.last_tick_age_ms=2501;health.last_input_age_ms=2501;
+    REQUIRE(describe_health(&health)==L"Frame: STALE | Input: STALE");
+    health.v2.v1.size=sizeof(SunwardHookStatsV2);
+    REQUIRE(describe_health(&health)==L"Frame / input: no telemetry");
     auto text = describe(&stats, false);
-    REQUIRE(text.status == L"v0.4.7 | ABI 1 | LOADED");
+    REQUIRE(text.status == L"v0.4.8 | ABI 1 | LOADED");
     REQUIRE(text.summary == L"Loaded 2 ASI | Tick-active 1");
     REQUIRE(text.hint == L"F3  HIDE / SHOW");
     REQUIRE(text.activity == L"Found 3 | Tasks 7/9 | Svc 4");
@@ -291,14 +306,14 @@ void status_cases() {
     REQUIRE(text.summary == L"Loaded 2 ASI | Tick-active 0" && !text.warning);
     stats.v1.loaded = 0;
     text = describe(&stats, false);
-    REQUIRE(text.status == L"v0.4.7 | ABI 1 | LOADED");
+    REQUIRE(text.status == L"v0.4.8 | ABI 1 | LOADED");
     REQUIRE(text.summary == L"Loaded 0 ASI | Tick-active 0");
     REQUIRE(!text.warning);
     stats.v1.loaded = 2;
     stats.v1.tick_active = 1;
     stats.v1.rejected = 1;
     text = describe(&stats, false);
-    REQUIRE(text.status == L"v0.4.7 | ABI 1 | CHECK LOG" && text.warning);
+    REQUIRE(text.status == L"v0.4.8 | ABI 1 | CHECK LOG" && text.warning);
     REQUIRE(text.summary == L"Loaded 2 ASI | Tick-active 1");
     // A compact card must still explain an unhealthy state.
     REQUIRE(text.detail == L"Rejected 1 | Quarantined 0 | Errors 0");
@@ -332,7 +347,7 @@ void status_cases() {
     stats.v1.callback_errors = std::numeric_limits<std::uint64_t>::max();
     stats.task_errors = std::numeric_limits<std::uint64_t>::max();
     text = describe(&stats, true);
-    REQUIRE(text.status == L"v0.4.7 | ABI 1 | CHECK LOG");
+    REQUIRE(text.status == L"v0.4.8 | ABI 1 | CHECK LOG");
     REQUIRE(text.summary == L"Loaded 9999+ ASI | Tick-active 9999+");
     REQUIRE(text.detail == L"Rejected 99+ | Quarantined 99+ | Errors 99+");
     REQUIRE(text.status.size() < 48 && text.summary.size() < 48 && text.detail.size() < 48);
@@ -340,7 +355,7 @@ void status_cases() {
     REQUIRE(text.hint == L"F3  HIDE / SHOW");
 
     text = describe(nullptr, true);
-    REQUIRE(text.warning && text.status == L"v0.4.7 | ABI 1 | STATUS UNAVAILABLE");
+    REQUIRE(text.warning && text.status == L"v0.4.8 | ABI 1 | STATUS UNAVAILABLE");
     REQUIRE(text.summary == L"Waiting for host statistics" && text.detail.empty()
         && text.activity.empty());
     REQUIRE(text.hint == L"F3  HIDE / SHOW");

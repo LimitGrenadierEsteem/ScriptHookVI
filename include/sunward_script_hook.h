@@ -15,8 +15,8 @@ enum SunwardStatus {
     SUNWARD_BUSY = 3, SUNWARD_IO_ERROR = 4, SUNWARD_NOT_READY = 5,
     SUNWARD_INTERNAL_ERROR = 6, SUNWARD_UNSUPPORTED = 7
 };
-#define SUNWARD_HOOK_VERSION 0x00040700u
-#define SUNWARD_HOOK_VERSION_TEXT L"0.4.7"
+#define SUNWARD_HOOK_VERSION 0x00040800u
+#define SUNWARD_HOOK_VERSION_TEXT L"0.4.8"
 #define SUNWARD_MODULE_NAME_CAPACITY 260u
 #define SUNWARD_TASK_QUEUE_CAPACITY 256u
 #define SUNWARD_TASKS_PER_FRAME 32u
@@ -93,6 +93,20 @@ typedef struct SunwardHookStatsV2 {
     SunwardHookStatsV1 v1;
     uint64_t tasks_queued, tasks_executed, task_errors, services_called;
 } SunwardHookStatsV2;
+// V3 is a size-negotiated extension of the existing statistics export.
+enum SunwardSessionFlag {
+    SUNWARD_SESSION_ACTIVE = 1u,
+    SUNWARD_SESSION_FRAME_OBSERVED = 2u,
+    SUNWARD_SESSION_INPUT_OBSERVED = 4u,
+    SUNWARD_SESSION_INPUT_AVAILABLE = 8u
+};
+#define SUNWARD_SESSION_AGE_UNKNOWN UINT64_MAX
+typedef struct SunwardHookStatsV3 {
+    SunwardHookStatsV2 v2;
+    uint32_t session_flags, reserved;
+    uint64_t session_uptime_ms, completed_ticks, input_publications;
+    uint64_t last_tick_age_ms, last_input_age_ms;
+} SunwardHookStatsV3;
 typedef struct SunwardModuleInfoV1 {
     uint32_t size, state, win32_error;
     int32_t init_status;

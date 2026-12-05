@@ -142,6 +142,16 @@ public:
     int32_t get_stats(SunwardHookStatsV2& output) const noexcept {
         return stats(&output.v1, sizeof(output));
     }
+    // Only a complete V3 tail certifies live session observations.
+    int32_t get_stats(SunwardHookStatsV3& output) const noexcept {
+        output={};
+        const auto result=stats(&output.v2.v1,sizeof(output));
+        if(result!=SUNWARD_OK){output={};return result;}
+        if(output.v2.v1.size<sizeof(output)||output.v2.v1.abi!=SUNWARD_SCRIPT_ABI){
+            output={};return SUNWARD_UNSUPPORTED;
+        }
+        return SUNWARD_OK;
+    }
 
     // The underlying callback returns a bool (0/1), rather than a status.
     // This overload returns status separately and clears the result on failure.
