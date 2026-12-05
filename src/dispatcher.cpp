@@ -1,4 +1,5 @@
 #include "host_internal.h"
+#include "runtime_extensions.h"
 #include "status_overlay.h"
 #include <algorithm>
 #include <cmath>
@@ -26,7 +27,9 @@ extern "C" int32_t __cdecl SunwardHookTick(double dt) {
     }
 
     auto began = Clock::now();
-    ticks.fetch_add(1, std::memory_order_relaxed);
+    const auto frame=ticks.fetch_add(1,std::memory_order_relaxed)+1;
+    extensions::frame(frame,dt);
+    extensions::dispatch_commands();
     dispatch_tasks(SUNWARD_TASKS_PER_FRAME);
 
     auto& reg = registry();

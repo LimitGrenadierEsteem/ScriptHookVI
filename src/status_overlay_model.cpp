@@ -76,7 +76,7 @@ std::string initial_configuration(const Settings& settings) {
     std::string ascii_key;
     ascii_key.reserve(key.size());
     for (const wchar_t character : key) ascii_key.push_back(static_cast<char>(character));
-    return "; Script Hook VI 0.4.11 configuration.\r\n"
+    return "; Script Hook VI 0.4.12 configuration.\r\n"
         "; Created beside ScriptHookVI.dll on successful initialization.\r\n"
         "; Edit this file, then restart the game. Existing files are preserved.\r\n"
         "; Missing or invalid values use built-in defaults.\r\n"

@@ -3,7 +3,7 @@
 
 namespace sunward::sdk {
 
-// Common SDK/CDK UI-independent visibility and animation.
+// Common SDK UI-independent visibility and animation.
 enum class RevealStyle : unsigned { unfold = 0, fade = 1 };
 
 // Worker-confined visibility state. Keep sampling while hidden and unfocused.

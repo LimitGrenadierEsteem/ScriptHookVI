@@ -289,7 +289,7 @@ void status_cases() {
     health.v2.v1.size=sizeof(SunwardHookStatsV2);
     REQUIRE(describe_health(&health)==L"Frame / input: no telemetry");
     auto text = describe(&stats, false);
-    REQUIRE(text.status == L"v0.4.11 | ABI 1 | LOADED");
+    REQUIRE(text.status == L"v0.4.12 | ABI 1 | LOADED");
     REQUIRE(text.summary == L"Loaded 2 ASI | Tick-active 1");
     REQUIRE(text.hint == L"F3  HIDE / SHOW");
     REQUIRE(text.activity == L"Found 3 | Tasks 7/9 | Svc 4");
@@ -308,14 +308,14 @@ void status_cases() {
     REQUIRE(text.summary == L"Loaded 2 ASI | Tick-active 0" && !text.warning);
     stats.v1.loaded = 0;
     text = describe(&stats, false);
-    REQUIRE(text.status == L"v0.4.11 | ABI 1 | LOADED");
+    REQUIRE(text.status == L"v0.4.12 | ABI 1 | LOADED");
     REQUIRE(text.summary == L"Loaded 0 ASI | Tick-active 0");
     REQUIRE(!text.warning);
     stats.v1.loaded = 2;
     stats.v1.tick_active = 1;
     stats.v1.rejected = 1;
     text = describe(&stats, false);
-    REQUIRE(text.status == L"v0.4.11 | ABI 1 | CHECK LOG" && text.warning);
+    REQUIRE(text.status == L"v0.4.12 | ABI 1 | CHECK LOG" && text.warning);
     REQUIRE(text.summary == L"Loaded 2 ASI | Tick-active 1");
     // A compact card must still explain an unhealthy state.
     REQUIRE(text.detail == L"Rejected 1 | Quarantined 0 | Errors 0");
@@ -349,7 +349,7 @@ void status_cases() {
     stats.v1.callback_errors = std::numeric_limits<std::uint64_t>::max();
     stats.task_errors = std::numeric_limits<std::uint64_t>::max();
     text = describe(&stats, true);
-    REQUIRE(text.status == L"v0.4.11 | ABI 1 | CHECK LOG");
+    REQUIRE(text.status == L"v0.4.12 | ABI 1 | CHECK LOG");
     REQUIRE(text.summary == L"Loaded 9999+ ASI | Tick-active 9999+");
     REQUIRE(text.detail == L"Rejected 99+ | Quarantined 99+ | Errors 99+");
     REQUIRE(text.status.size() < 48 && text.summary.size() < 48 && text.detail.size() < 48);
@@ -357,7 +357,7 @@ void status_cases() {
     REQUIRE(text.hint == L"F3  HIDE / SHOW");
 
     text = describe(nullptr, true);
-    REQUIRE(text.warning && text.status == L"v0.4.11 | ABI 1 | STATUS UNAVAILABLE");
+    REQUIRE(text.warning && text.status == L"v0.4.12 | ABI 1 | STATUS UNAVAILABLE");
     REQUIRE(text.summary == L"Waiting for host statistics" && text.detail.empty()
         && text.activity.empty());
     REQUIRE(text.hint == L"F3  HIDE / SHOW");

@@ -1,11 +1,11 @@
-#include <sunward/sdk/cdk.h>
+#include <sunward/sdk/sdk.h>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <mutex>
 
 // NoIntro is loaded early by the runtime, before ordinary ASI initialization.
-// Preserve both early native exports; only the implementation uses the CDK.
+// Preserve both early native exports; only the implementation uses the SDK.
 namespace {
 struct Signature {
     std::uint32_t width = 0, height = 0, frames = 0, rate = 0, divisor = 0;

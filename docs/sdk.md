@@ -17,11 +17,9 @@ version: that names the Sunward runtime EXE, not the recompiled title.
 Missing/invalid resources are labeled **unavailable**; never assert that
 the Windows file version equals the publisher's marketing release version.
 
-## CDK 0.4.5: common overlay controls and richer Hook status
+## SDK 0.4.5: common overlay controls and richer Hook status
 
-One SDK, one installable CMake target: `Sunward::SDK`. CDK (Common
-Development Kit) is a convenient reusable developer-facing layer, not a
-second library or ABI. The umbrella header `<sunward/sdk/cdk.h>` provides
+One SDK, one installable CMake target: `Sunward::SDK`. The umbrella header `<sunward/sdk/sdk.h>` provides
 the versioned C ABI, safe `Host`, adjacent INI helpers and the reusable
 `overlay_controls.h`.
 
@@ -52,7 +50,7 @@ never rewritten, and ABI 1 remains compatible with existing ASIs.
 
 | Путь | Назначение |
 |---|---|
-| [include/sunward/sdk/cdk.h](../include/sunward/sdk/cdk.h) | Общий CDK-заголовок: Host, конфигурация, переключение и анимация. |
+| [include/sunward/sdk/sdk.h](../include/sunward/sdk/sdk.h) | Общий SDK-заголовок: Host, конфигурация, переключение и анимация. |
 | [include/sunward/sdk/overlay_controls.h](../include/sunward/sdk/overlay_controls.h) | Универсальные классы для отображения и анимации без Win32. |
 | [include/sunward_script_hook.h](../include/sunward_script_hook.h) | C ABI: экспорты, статусы, capability, структуры и callback-типы. |
 | [include/sunward/sdk/host.h](../include/sunward/sdk/host.h) | Обёртка `Host` для существующих функций хоста. |
@@ -278,7 +276,7 @@ FileVersion, ProductVersion, Hook ABI/version and the initialization result.
 Missing version data is UNKNOWN. File metadata is diagnostic, not cryptographic
 proof of compatibility or of an official game release.
 
-Plugins use CDK Host::game_identity(SunwardGameIdentityV1&) and
+Plugins use SDK Host::game_identity(SunwardGameIdentityV1&) and
 Host::log_game_identity(name). The new callback is an optional size-gated ABI-1
 tail; older hosts return UNSUPPORTED. The snapshot is reset at shutdown.
 Version-sensitive ordinary ASIs MUST declare a schema 3 sidecar next to the ASI:
@@ -344,9 +342,9 @@ transaction. Host::copy_diagnostics() copies only read-only callbacks into
 caller-owned storage; never module context or mutable callbacks. Join all
 readers before host unload. The built-in console uses this shared interface.
 
-## Quick start with CDK 0.4.11
+## Quick start with SDK 0.4.11
 
-Link Sunward::SDK and include sunward/sdk/cdk.h. A minimal ASI:
+Link Sunward::SDK and include sunward/sdk/sdk.h. A minimal ASI:
 
     struct MyPlugin {
         int32_t init(sunward::sdk::Host host) {
@@ -408,3 +406,46 @@ These are inter-plugin services, not private gameplay natives.
 The installed SDK includes an independent CMake example in
 share/SunwardSDK/examples/standalone. Configure it with the installed SDK
 prefix in CMAKE_PREFIX_PATH. ABI 1 and manual exports remain supported.
+
+## Runtime events and console commands (0.4.12)
+
+Use #include <sunward/sdk/sdk.h> and link Sunward::SDK. The former umbrella
+header has been removed; compiled ABI-1 plugins remain compatible.
+
+Register during Init:
+
+    sunward::sdk::Events events(host);
+    auto status = events.subscribe(SUNWARD_EVENT_SESSION_STARTED |
+        SUNWARD_EVENT_INPUT_CHANGED, on_event, this);
+
+    sunward::sdk::Console console(host);
+    auto command_status = console.register_command(
+        L"example.echo", L"Echo an argument", echo_command, this);
+
+Event signature: void __cdecl on_event(void*, const SunwardRuntimeEventV1*).
+The copied event is borrowed for the callback. Kinds: SESSION_STARTED
+(first accepted Hook Tick), FRAME_BEGIN (each accepted Tick), INPUT_CHANGED
+(first observed input availability or a later transition), SESSION_STOPPING
+(before teardown, even if no Tick). Frame indexes count accepted Hook Tick
+calls, not rendered frames. Input is a latest-snapshot state, not key
+logging; intermediate changes between Tick calls can coalesce. Callbacks run
+on the Hook owner thread and may use existing callback-scoped services.
+Subscribe only in Init; duplicate callbacks and capacity overflow return BUSY.
+There are at most 64 subscriptions and 8 per module.
+
+Command signature: int32_t __cdecl echo_command(void*, const wchar_t* args,
+wchar_t* reply, uint32_t reply_capacity). Return a status and write a bounded,
+NUL-terminated reply only on success. Use a namespaced ASCII command name
+(e.g. example.echo); names are case-insensitive, built-ins cannot be shadowed.
+Up to 64 commands and 8 per module. The console lists them in help and Tab.
+The UI submits copied text (queue capacity 32); at most four commands run
+per Tick. The UI never executes plugin code or holds native pointers. All
+registrations belong to the plugin lifetime; callbacks are revoked on fault
+or shutdown, and stale pending names cancel instead of invoking old pointers.
+Do not block the owner thread. C++ callback exceptions disable the owning
+plugin through the existing fault policy. No native access violation safety
+is implied.
+
+The runtime event extension is distinct from sunward.game_events, which
+continues to return NOT_READY along with Entity, Player, World and Script VM.
+Game version and private gameplay ABI are separate facts.

@@ -2,6 +2,7 @@
 #include "sunward/sdk/host.h"
 #include "commands.h"
 #include "console.h"
+#include "../runtime_extensions.h"
 #include <windows.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -349,6 +350,8 @@ void execute(State& s) {
     switch (cmd) {
     case Command::Help:
         append(s, L"help | clear | status | scripts | api | memory | uptime | version | history | close");
+        for(const auto& command:sunward::host::extensions::commands())
+            append(s,command.first+L" - "+command.second);
         append(s, L"Enter: run | Tab: complete | Up/Down: history");
         append(s, L"PgUp/PgDn: scroll | Ctrl+Home/End: first/latest | Ctrl+Shift+C: copy");
         append(s, L"Mouse input passes through to the game.");
@@ -394,7 +397,13 @@ void execute(State& s) {
         break;
     }
     case Command::Close: hide(s); break;
-    default: append(s, L"Unknown command. Type help."); break;
+    default: {
+        const auto status=sunward::host::extensions::submit(line);
+        if(status==SUNWARD_OK)append(s,L"Queued for next Hook Tick.");
+        else if(status==SUNWARD_NOT_READY)append(s,L"Unknown command. Type help.");
+        else append(s,std::wstring(L"Command queue: ")+sunward::sdk::status_text(status));
+        break;
+    }
     }
 }
 
@@ -697,6 +706,8 @@ void complete_command(State& s,bool reverse) {
         for(const auto* name:names){
             if(starts_with_ci(name,prefix))s.completion_matches.emplace_back(name);
         }
+        for(const auto& command:sunward::host::extensions::commands())
+            if(starts_with_ci(command.first,prefix))s.completion_matches.push_back(command.first);
         if(s.completion_matches.empty())return;
         s.completion_last=current;
         s.completion_caret=selection_start;
@@ -1140,6 +1151,7 @@ void loop() {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
+            for(const auto& result:sunward::host::extensions::take_replies())append(s,result);
             if (IsWindowVisible(s.window) && GetForegroundWindow() != s.game)
                 hide(s);
         }

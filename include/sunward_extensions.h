@@ -11,6 +11,12 @@ extern "C" {
 #define SUNWARD_WORLD_API_NAME L"sunward.world"
 #define SUNWARD_SCRIPT_VM_API_NAME L"sunward.script_vm"
 #define SUNWARD_GAME_EVENTS_API_NAME L"sunward.game_events"
+#define SUNWARD_RUNTIME_EVENTS_API_NAME L"sunward.runtime_events"
+#define SUNWARD_CONSOLE_API_NAME L"sunward.console"
+#define SUNWARD_RUNTIME_SUBSCRIPTION_LIMIT 64u
+#define SUNWARD_CONSOLE_COMMAND_LIMIT 64u
+#define SUNWARD_CONSOLE_ARGUMENT_CAPACITY 513u
+#define SUNWARD_CONSOLE_REPLY_CAPACITY 512u
 #define SUNWARD_SERVICE_CALL_DEPTH_LIMIT 16u
 
 typedef struct SunwardApiHeaderV1 {
@@ -41,6 +47,48 @@ typedef struct SunwardServicesApiV1 {
     SunwardRegisterServiceV2Fn register_service;
     SunwardCallServiceV2Fn call_service;
 } SunwardServicesApiV1;
+
+// These events are observed Hook/runtime lifecycle facts, NOT title-native
+// gameplay events. All callbacks execute on the Hook owner thread. A frame
+// is an accepted Hook Tick, not a count of rendered or simulated frames.
+enum SunwardRuntimeEventKind {
+    SUNWARD_EVENT_SESSION_STARTED = 1u,
+    SUNWARD_EVENT_FRAME_BEGIN = 2u,
+    SUNWARD_EVENT_INPUT_CHANGED = 4u,
+    SUNWARD_EVENT_SESSION_STOPPING = 8u
+};
+#define SUNWARD_RUNTIME_EVENT_MASK 15u
+enum SunwardRuntimeInputState {
+    SUNWARD_INPUT_NOT_OBSERVED = 0u,
+    SUNWARD_INPUT_UNAVAILABLE = 1u,
+    SUNWARD_INPUT_AVAILABLE = 2u
+};
+typedef struct SunwardRuntimeEventV1 {
+    uint32_t size, version, kind, input_state;
+    uint64_t frame, monotonic_ms;
+    double delta_seconds;
+} SunwardRuntimeEventV1;
+typedef void (__cdecl *SunwardRuntimeEventFn)(void* context,
+    const SunwardRuntimeEventV1* event);
+typedef int32_t (__cdecl *SunwardSubscribeRuntimeEventsFn)(void* module_context,
+    uint32_t mask, SunwardRuntimeEventFn callback, void* context);
+typedef struct SunwardRuntimeEventsApiV1 {
+    SunwardApiHeaderV1 header;
+    SunwardSubscribeRuntimeEventsFn subscribe;
+} SunwardRuntimeEventsApiV1;
+
+// Register namespaced commands in Init. The callback runs on the owner
+// thread on a later Tick, never on the UI worker. The reply is a bounded,
+// NUL-terminated single line, copied by the host; all buffers are borrowed.
+typedef int32_t (__cdecl *SunwardConsoleCommandFn)(void* context,
+    const wchar_t* arguments, wchar_t* reply, uint32_t reply_capacity);
+typedef int32_t (__cdecl *SunwardRegisterConsoleCommandFn)(void* module_context,
+    const wchar_t* name, const wchar_t* description, SunwardConsoleCommandFn callback,
+    void* context);
+typedef struct SunwardConsoleApiV1 {
+    SunwardApiHeaderV1 header;
+    SunwardRegisterConsoleCommandFn register_command;
+} SunwardConsoleApiV1;
 
 // Entity/Player/World/Script VM/Game Events names are reserved. They return NOT_READY and their
 // capabilities remain unset until a verified game adapter is available.

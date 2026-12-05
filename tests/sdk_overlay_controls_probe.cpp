@@ -1,8 +1,8 @@
-#include <sunward/sdk/cdk.h>
+#include <sunward/sdk/sdk.h>
 #include <cstdint>
 #include <iostream>
 
-#define CHECK(x) do { if (!(x)) { std::cerr << "CDK controls: " #x "\
+#define CHECK(x) do { if (!(x)) { std::cerr << "SDK controls: " #x "\
 "; return 1; } } while (0)
 int main() {
     sunward::sdk::VisibilityToggle toggle;
@@ -27,7 +27,7 @@ int main() {
     CHECK(animation.progress() == 1.0 && !animation.active());
     CHECK(static_cast<unsigned>(sunward::sdk::RevealStyle::unfold) == 0);
     CHECK(static_cast<unsigned>(sunward::sdk::RevealStyle::fade) == 1);
-    std::cout << "public CDK controls PASS\
+    std::cout << "public SDK controls PASS\
 ";
     return 0;
 }

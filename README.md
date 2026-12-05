@@ -1,8 +1,8 @@
-# Script Hook VI 0.4.11 (ABI 1)
+# Script Hook VI 0.4.12 (ABI 1)
 
-> **Version 0.4.11.** The Windows x64 Release build passed all 25 CTest checks, including typed services, plugin lifecycle and console keyboard input. A separately built ASI using the installed SDK CMake package passed an isolated host lifecycle and configuration-preservation check. Developer Console remains built into ScriptHookVI.dll. Running-title identity and console initialization were verified in a real 0.4.10 session; a fresh game-session check of 0.4.11 is pending. The separate runtime and game are not distributed in this repository.
+> **Version 0.4.12.** Windows x64 Release build: all 26 CTest checks passed, including runtime events and custom console commands. An independent ASI built with the installed Sunward SDK package passed isolated lifecycle and configuration-preservation checks. The SDK umbrella header is now sunward/sdk/sdk.h. The installed host and monitor were updated; a fresh in-game check is pending. Native gameplay interfaces remain unverified. The separate runtime and game are not distributed here.
 
-This independent checkout contains the ScriptHook host, CDK/SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
+This independent checkout contains the ScriptHook host, SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
 ### Standalone build prerequisites
 
@@ -32,10 +32,9 @@ An absent/invalid resource is labeled **unavailable**, not invented.
 These fields are file metadata, not an authenticated game-release identity.
 No game binary is modified by this mechanism.
 
-## Common Development Kit (CDK) / SDK 0.4.5
+## Sunward SDK: shared utilities
 
-The public **Sunward CDK** is the existing reusable **Sunward::SDK** CMake
-library, not a second implementation. Include `<sunward/sdk/cdk.h>` for
+The public **Sunward SDK** is the reusable **Sunward::SDK** CMake library. Include `<sunward/sdk/sdk.h>` for
 the checked Host API, module-local INI helpers and reusable visibility/reveal
 state machines. Both controls are header-only and UI-framework independent.
 
@@ -52,7 +51,7 @@ construct a checked `sunward::sdk::Host`, read settings using
 `sunward::sdk::configuration::adjacent_path` and `read_value`, then create
 commented defaults using `create_if_missing`. Never read the INI every Tick.
 
-Complete walkthrough: [SDK/CDK developer guide](docs/sdk.md).
+Complete walkthrough: [SDK developer guide](docs/sdk.md).
 Buildable example: [sdk_plugin.cpp](examples/sdk_plugin.cpp).
 Release verification: validation-0.4.5.md (internal record).
 Copyable configuration: [ScriptHookVI.ini.example](ScriptHookVI.ini.example).
@@ -479,7 +478,7 @@ FileVersion, ProductVersion, Hook ABI/version and the initialization result.
 Missing version data is UNKNOWN. File metadata is diagnostic, not cryptographic
 proof of compatibility or of an official game release.
 
-Plugins use CDK Host::game_identity(SunwardGameIdentityV1&) and
+Plugins use SDK Host::game_identity(SunwardGameIdentityV1&) and
 Host::log_game_identity(name). The new callback is an optional size-gated ABI-1
 tail; older hosts return UNSUPPORTED. The snapshot is reset at shutdown.
 Version-sensitive ordinary ASIs MUST declare a schema 3 sidecar next to the ASI:
@@ -571,9 +570,9 @@ Read-only module diagnostics are exposed through ABI-1 SDK snapshots,
 sampled no more frequently than 250 ms on Tick and immediately at lifecycle
 boundaries. The console is not counted as an ASI.
 
-### Script Hook VI 0.4.11 - simpler CDK
+### Script Hook VI 0.4.11 - simpler SDK
 
-Use the umbrella header sunward/sdk/cdk.h. The new SUNWARD_SDK_PLUGIN
+Use the umbrella header sunward/sdk/sdk.h. The new SUNWARD_SDK_PLUGIN
 and SUNWARD_SDK_TICK_PLUGIN macros generate the existing ABI-1 exports
 from a C++ plugin object with init(Host), shutdown(Host), and optional
 tick(Host,double). Set a required capability mask if needed. No Tick
@@ -584,3 +583,18 @@ functions. Services wraps the major/minor service registry with typed
 plain payloads and checked version negotiation. See docs/sdk.md and
 examples/sdk_plugin.cpp; examples/standalone/CMakeLists.txt builds a
 standalone ASI against the installed SDK package.
+
+### Script Hook VI 0.4.12 - Sunward SDK events and console commands
+
+The single public umbrella header is now sunward/sdk/sdk.h. Rebuild source
+plugins with the new include; there is no separate development kit or ABI.
+The SDK CMake target Sunward::SDK and ABI 1 are unchanged.
+
+SDK Events subscribes to observed Hook lifecycle events: first accepted
+Tick, frame begin, input availability transition and session stopping.
+SDK Console registers namespaced commands such as example.echo during Init.
+Help and Tab completion include registered commands. Execution is queued
+from the UI worker and dispatched only on the Hook owner thread. Replies
+are bounded. Registrations are revoked on failed Init, callback failure and
+shutdown. No title-native gameplay event or private Entity/Player/World/VM
+interface is exposed by this release.

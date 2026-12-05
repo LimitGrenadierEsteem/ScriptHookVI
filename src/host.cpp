@@ -1,4 +1,5 @@
 #include "host_internal.h"
+#include "runtime_extensions.h"
 #include "manifest.h"
 #include "status_overlay.h"
 #include "status_overlay_model.h"
@@ -87,6 +88,8 @@ void log_host_capabilities() noexcept {
         {SUNWARD_CAP_GAME_IDENTITY,L"outer executable identity (legacy)"},
         {SUNWARD_CAP_TITLE_VERSION,L"running title version query"},
         {SUNWARD_CAP_MODULE_DIAGNOSTICS,L"published module diagnostics"},
+        {SUNWARD_CAP_RUNTIME_EVENTS,L"observed runtime events"},
+        {SUNWARD_CAP_CONSOLE_COMMANDS,L"built-in console command registry"},
         {SUNWARD_CAP_GAME_INTEGRATION,L"guest API integration report"}
     };
     for(const auto& item:items){
@@ -253,7 +256,7 @@ std::atomic<SunwardMonitorConfigureFn> monitor_configure{nullptr};
 SunwardScriptHostV1 api{
     sizeof(SunwardScriptHostV1), SUNWARD_SCRIPT_ABI, log::message, nullptr,
     SunwardHookGetStats, nullptr,
-    SUNWARD_CAP_GAME_THREAD | SUNWARD_CAP_TASK_QUEUE | SUNWARD_CAP_SERVICES | SUNWARD_CAP_MODULE_PROFILER | SUNWARD_CAP_INPUT | SUNWARD_CAP_EXTENSIONS | SUNWARD_CAP_SERVICES_V2 | SUNWARD_CAP_GAME_IDENTITY | SUNWARD_CAP_GAME_INTEGRATION | SUNWARD_CAP_TITLE_VERSION | SUNWARD_CAP_MODULE_DIAGNOSTICS,
+    SUNWARD_CAP_GAME_THREAD | SUNWARD_CAP_TASK_QUEUE | SUNWARD_CAP_SERVICES | SUNWARD_CAP_MODULE_PROFILER | SUNWARD_CAP_INPUT | SUNWARD_CAP_EXTENSIONS | SUNWARD_CAP_SERVICES_V2 | SUNWARD_CAP_GAME_IDENTITY | SUNWARD_CAP_GAME_INTEGRATION | SUNWARD_CAP_TITLE_VERSION | SUNWARD_CAP_MODULE_DIAGNOSTICS | SUNWARD_CAP_RUNTIME_EVENTS | SUNWARD_CAP_CONSOLE_COMMANDS,
     is_game_thread, enqueue_task, register_service, call_service, get_input_snapshot, query_api, SunwardHookGetGameIdentity, SunwardHookGetGameIntegration, SunwardHookGetTitleVersion, SunwardHookGetModuleDiagnostics
 };
 }
@@ -471,6 +474,7 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
         reg.modules.reserve(paths.size());reg.ticking.reserve(paths.size());
         reg.records.assign(paths.size(),{});
         reg.module_metrics.assign(paths.size(),{});
+        extensions::reset();
         reset_stats();
         reset_input_snapshot();
         for(size_t i=0;i<paths.size();++i){
@@ -556,6 +560,7 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
         catch(...) { log_initialization_error("unrecognized host error"); }
         sunward::console::stop();
         if(owner.load())clear_modules();
+        extensions::reset();
         clear_module_diagnostics();
         publish_identity({});
         publish_integration({});
@@ -570,6 +575,6 @@ extern "C" int32_t __cdecl SunwardHookShutdown(){
     const auto thread=owner.load(std::memory_order_acquire);
     if(!thread)return quarantined.load()?SUNWARD_INTERNAL_ERROR:SUNWARD_NOT_READY;
     if(thread!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
-    sunward::console::stop();sunward::status_overlay::stop();clear_modules();refresh_module_diagnostics(true);publish_identity({});publish_integration({});reset_input_snapshot();sunward::log::message(L"Script Hook shutdown");sunward::log::close();owner.store(0,std::memory_order_release);
+    sunward::console::stop();sunward::status_overlay::stop();extensions::stopping();clear_modules();extensions::reset();refresh_module_diagnostics(true);publish_identity({});publish_integration({});reset_input_snapshot();sunward::log::message(L"Script Hook shutdown");sunward::log::close();owner.store(0,std::memory_order_release);
     return quarantined.load()?SUNWARD_INTERNAL_ERROR:SUNWARD_OK;
 }

@@ -1,4 +1,5 @@
 #include "host_internal.h"
+#include "runtime_extensions.h"
 #include <algorithm>
 #include <cwchar>
 #include <cstring>
@@ -249,6 +250,19 @@ static int32_t __cdecl configure_monitor_display(void* context,
     }
 }
 
+int32_t __cdecl subscribe_runtime_events(void* context,uint32_t mask,SunwardRuntimeEventFn fn,void* data){
+    if(owner.load(std::memory_order_acquire)!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
+    auto* module=callback_from(context);
+    if(!module||module->phase!=ModulePhase::Initializing)return SUNWARD_NOT_READY;
+    return extensions::subscribe(module,mask,fn,data);
+}
+int32_t __cdecl register_console_command(void* context,const wchar_t* name,const wchar_t* description,
+    SunwardConsoleCommandFn fn,void* data){
+    if(owner.load(std::memory_order_acquire)!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
+    auto* module=callback_from(context);
+    if(!module||module->phase!=ModulePhase::Initializing)return SUNWARD_NOT_READY;
+    return extensions::register_command(module,name,description,fn,data);
+}
 int32_t __cdecl query_api(void* context, const wchar_t* name, uint32_t major,
     uint32_t minimum_minor, void* out, uint32_t out_size) {
     if (owner.load(std::memory_order_acquire) != GetCurrentThreadId())
@@ -264,6 +278,18 @@ int32_t __cdecl query_api(void* context, const wchar_t* name, uint32_t major,
             configure_monitor_display};
         std::memcpy(out, &table, sizeof(table));
         return SUNWARD_OK;
+    }
+    if(wcscmp(name,SUNWARD_RUNTIME_EVENTS_API_NAME)==0){
+        if(major!=1||minimum_minor>0)return SUNWARD_UNSUPPORTED;
+        if(out_size<sizeof(SunwardRuntimeEventsApiV1))return SUNWARD_INVALID_ARGUMENT;
+        const SunwardRuntimeEventsApiV1 table{{sizeof(table),1,0,0},subscribe_runtime_events};
+        std::memcpy(out,&table,sizeof(table));return SUNWARD_OK;
+    }
+    if(wcscmp(name,SUNWARD_CONSOLE_API_NAME)==0){
+        if(major!=1||minimum_minor>0)return SUNWARD_UNSUPPORTED;
+        if(out_size<sizeof(SunwardConsoleApiV1))return SUNWARD_INVALID_ARGUMENT;
+        const SunwardConsoleApiV1 table{{sizeof(table),1,0,0},register_console_command};
+        std::memcpy(out,&table,sizeof(table));return SUNWARD_OK;
     }
     if (wcscmp(name, SUNWARD_ENTITY_API_NAME) == 0
         || wcscmp(name, SUNWARD_PLAYER_API_NAME) == 0
@@ -344,6 +370,7 @@ void dispatch_tasks(uint32_t limit) {
 void remove_module_resources(Module* module) {
     if (!module) return;
     module->active.store(false, std::memory_order_release);
+    extensions::revoke(module);
     auto& reg = registry();
     {
         std::lock_guard<std::mutex> lock(reg.service_mutex);
