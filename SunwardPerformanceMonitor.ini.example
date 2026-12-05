@@ -1,0 +1,12 @@
+; Sunward Performance Monitor 0.2.0 configuration.
+; Created beside SunwardPerformanceMonitor.asi after successful startup.
+; The usual location is <game>/scripts/SunwardPerformanceMonitor.ini.
+; Edit this file, then restart the game. Existing files are preserved.
+; F1 shows/hides the monitor with a 200 ms slide from the selected side.
+[Monitor]
+; basic = FPS, frame timing and graphs. standard = basic + CPU/GPU/memory.
+; detailed = standard + pipeline and extra diagnostics.
+; Missing/invalid values use detailed. Values are case-insensitive.
+detailLevel=detailed
+; left or right. Missing/invalid values use right.
+dockSide=right

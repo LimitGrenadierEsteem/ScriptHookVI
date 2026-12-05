@@ -1,0 +1,29 @@
+#include <winver.h>
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @VI_MAJOR@,@VI_MINOR@,@VI_PATCH@,@VI_BUILD@
+ PRODUCTVERSION @VI_MAJOR@,@VI_MINOR@,@VI_PATCH@,@VI_BUILD@
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS 0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE 0
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904b0"
+  BEGIN
+   VALUE "CompanyName", "Kayla's Systems\0"
+   VALUE "FileDescription", "@VI_DESCRIPTION@\0"
+   VALUE "FileVersion", "@VI_VERSION@\0"
+   VALUE "InternalName", "@VI_INTERNAL@\0"
+   VALUE "LegalCopyright", "Copyright (C) 2026 Kayla's Systems\0"
+   VALUE "OriginalFilename", "@VI_FILENAME@\0"
+   VALUE "ProductName", "@VI_PRODUCT@\0"
+   VALUE "ProductVersion", "@VI_VERSION@\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x0409, 1200
+ END
+END

@@ -1,0 +1,28 @@
+; Script Hook VI 0.4.5 configuration.
+; A commented ScriptHookVI.ini is created beside the DLL on successful startup.
+; The usual location is <game>/extra/ScriptHookVI.ini. Edit it and restart the game.
+; Existing files and user comments are preserved. Missing/invalid keys use defaults.
+; If there is no adjacent INI yet, supported settings from the old
+; <game>/ScriptHookVI.ini are copied into the generated adjacent configuration.
+[Overlay]
+; 0 disables the panel; Script Hook and installed ASIs keep running.
+Enabled=1
+; 1 adds rejected/quarantined-module and callback-error counters.
+Detailed=0
+; 1 shows ASI discovery and cumulative task/service counters.
+ShowActivity=1
+; Hide/show key: F1..F24, A..Z, 0..9, HOME, END, INSERT, DELETE, PAGEUP,
+; PAGEDOWN, PAUSE, SPACE, ESCAPE, TAB or SCROLLLOCK. Case is ignored.
+; It toggles once per fresh press while the game window has focus.
+ToggleKey=F3
+; 0 starts hidden; ToggleKey still shows the panel. 1 starts visible.
+StartVisible=1
+; In device-independent pixels; valid range 0..96. DPI scaling is automatic.
+Margin=12
+; Card fill opacity; valid range 96..255. Text and the outside transparency
+; are independent: rounded corners always remain fully transparent.
+Opacity=224
+; Full unfold/collapse duration in milliseconds, 0..2000. 0 changes instantly.
+AnimationDurationMs=200
+; unfold expands from the lower-left; fade keeps the rounded card in place.
+AnimationMode=unfold
