@@ -107,6 +107,8 @@ inline void max_value(Counter& counter, uint64_t value) {
 
 bool ordinary_path(const fs::path& path,bool directory);
 void reset_stats();
+void refresh_module_diagnostics(bool force=false) noexcept;
+void clear_module_diagnostics() noexcept;
 void load_script(const fs::path& path,size_t index);
 void clear_modules();
 }

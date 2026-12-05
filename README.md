@@ -1,6 +1,6 @@
-# Script Hook VI 0.4.9 (ABI 1)
+# Script Hook VI 0.4.10 (ABI 1)
 
-> **Version 0.4.9.** The Windows x64 Release build passed all 23 CTest checks. The host and existing ASIs were updated together. Running-title identity is separate from outer executable metadata; unknown guest builds report UNKNOWN. A fresh game-session check of 0.4.9 is pending. The separate runtime and game are not distributed in this repository.
+> **Version 0.4.10.** The Windows x64 Release build passed all 23 CTest checks, including keyboard input. Developer Console is built into ScriptHookVI.dll; the legacy console ASI has been retired from the installed setup. Running-title identity was verified in a real 0.4.9 session. A fresh game-session check of 0.4.10 is pending. The separate runtime and game are not distributed in this repository.
 
 This independent checkout contains the ScriptHook host, CDK/SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
@@ -551,3 +551,22 @@ to retrieve the title package version, source, flags and full guest
 hash. The panel and common plugin startup logs use this title version.
 This is package metadata associated with an exact guest build, not a
 claim that an official in-game version getter was located.
+
+### Script Hook VI 0.4.10 - built-in Developer Console
+
+Developer Console is now compiled into ScriptHookVI.dll and owned by the Hook
+lifecycle. No console ASI or separate console version is required. The host
+ignores obsolete SunwardDeveloperConsole.asi and DeveloperConsole.asi files
+without deleting them. Existing ASI dependencies remain unaffected.
+The console starts with the Hook and is stopped and joined before unloading
+modules. Use tilde in the focused game window to open it; F3 still controls
+the status card. Set Enabled=0 in the [Console] section of ScriptHookVI.ini
+to disable it on the next launch. Existing INIs are preserved.
+
+The scripts command shows published managed ASI state, actual PE versions,
+manifest versions, errors and Tick metrics. The api command reports the
+running title version, guest build and import binding; status shows observed
+Tick and input freshness. Private gameplay APIs remain NOT_READY.
+Read-only module diagnostics are exposed through ABI-1 SDK snapshots,
+sampled no more frequently than 250 ms on Tick and immediately at lifecycle
+boundaries. The console is not counted as an ASI.

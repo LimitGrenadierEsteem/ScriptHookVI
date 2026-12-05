@@ -122,6 +122,13 @@ int main() {
         REQUIRE(host.get_stats(v3)==SUNWARD_UNSUPPORTED && v3.v2.v1.size==0);
         SunwardTitleVersionV1 title{};
         REQUIRE(host.title_version(title)==SUNWARD_UNSUPPORTED && title.size==0);
+        SunwardModuleDiagnosticsV1 module{};
+        REQUIRE(host.module_diagnostics(0,module)==SUNWARD_UNSUPPORTED && module.size==0);
+        SunwardScriptHostV1 diagnostic{};
+        REQUIRE(host.copy_diagnostics(diagnostic)==SUNWARD_OK);
+        REQUIRE(diagnostic.get_stats && !diagnostic.module_context && !diagnostic.enqueue_task
+            && !diagnostic.register_service && !diagnostic.query_api && !diagnostic.get_module_diagnostics);
+        REQUIRE(diagnostic.capabilities==0);
         REQUIRE(host.is_game_thread(on_game_thread) == SUNWARD_OK && on_game_thread);
         game_thread_value = 0;
         REQUIRE(host.is_game_thread(on_game_thread) == SUNWARD_OK && !on_game_thread);

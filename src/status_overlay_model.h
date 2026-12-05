@@ -11,6 +11,7 @@ struct Settings {
     wchar_t game_version[48]{}; // verified title package version and short guest build hash
     wchar_t api_summary[64]{}; // verified guest import/adaptor summary
     bool enabled = true;
+    bool console_enabled = true;
     bool detailed = false;
     bool show_activity = true;
     bool show_health = true;

@@ -63,6 +63,7 @@ extern "C" int32_t __cdecl SunwardHookTick(double dt) {
             [](Module* module) { return !module->tick; }), reg.ticking.end());
         tick_active.store(static_cast<uint32_t>(reg.ticking.size()), std::memory_order_release);
     }
+    refresh_module_diagnostics();
     const auto elapsed = elapsed_us(began);
     tick_total_us.fetch_add(elapsed, std::memory_order_relaxed);
     max_value(tick_max_us, elapsed);

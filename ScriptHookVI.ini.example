@@ -1,4 +1,4 @@
-; Script Hook VI 0.4.9 configuration.
+; Script Hook VI 0.4.10 configuration.
 ; A commented ScriptHookVI.ini is created beside the DLL on successful startup.
 ; The usual location is <game>/extra/ScriptHookVI.ini. Edit it and restart the game.
 ; Existing files and user comments are preserved. Missing/invalid keys use defaults.
@@ -28,3 +28,7 @@ Opacity=224
 AnimationDurationMs=200
 ; unfold expands from the lower-left; fade keeps the rounded card in place.
 AnimationMode=unfold
+
+[Console]
+; 0 disables the built-in Developer Console; restart to apply.
+Enabled=1

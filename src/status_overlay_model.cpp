@@ -76,7 +76,7 @@ std::string initial_configuration(const Settings& settings) {
     std::string ascii_key;
     ascii_key.reserve(key.size());
     for (const wchar_t character : key) ascii_key.push_back(static_cast<char>(character));
-    return "; Script Hook VI 0.4.9 configuration.\r\n"
+    return "; Script Hook VI 0.4.10 configuration.\r\n"
         "; Created beside ScriptHookVI.dll on successful initialization.\r\n"
         "; Edit this file, then restart the game. Existing files are preserved.\r\n"
         "; Missing or invalid values use built-in defaults.\r\n"
@@ -102,7 +102,9 @@ std::string initial_configuration(const Settings& settings) {
         + "\r\n; Full unfold/collapse duration, 0..2000 ms. 0 is instant. Default: 200.\r\nAnimationDurationMs="
         + std::to_string(settings.animation_duration_ms)
         + "\r\n; unfold or fade; preserves rounded corners.\r\nAnimationMode="
-        + (settings.animation_mode == sdk::RevealStyle::fade ? "fade" : "unfold") + "\r\n";
+        + (settings.animation_mode == sdk::RevealStyle::fade ? "fade" : "unfold") + "\r\n"
+        + "\r\n[Console]\r\n; 0 disables the built-in Developer Console.\r\nEnabled="
+        + std::to_string(settings.console_enabled?1:0) + "\r\n";
 }
 
 bool publish_new_configuration(const std::filesystem::path& path,
@@ -179,6 +181,7 @@ Settings load_settings(const wchar_t* config_directory) noexcept {
         if (bytes > maximum_ini_size) return result;
 
         result.enabled = read_number(path, L"Enabled", 1, 0, 1) != 0;
+        result.console_enabled = sdk::configuration::read_uint32(path,L"Console",L"Enabled",1,0,1)!=0;
         result.detailed = read_number(path, L"Detailed", 0, 0, 1) != 0;
         result.show_activity = read_number(path, L"ShowActivity", 1, 0, 1) != 0;
         result.show_health = read_number(path, L"ShowHealth", 1, 0, 1) != 0;

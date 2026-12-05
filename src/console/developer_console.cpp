@@ -1,6 +1,7 @@
 #include "sunward_script_hook.h"
 #include "sunward/sdk/host.h"
 #include "commands.h"
+#include "console.h"
 #include <windows.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -19,7 +20,7 @@ using sunward::console::Command;
 
 constexpr wchar_t window_class[] = L"SunwardDeveloperConsoleV1";
 constexpr wchar_t output_class[] = L"SunwardConsoleOutputV1";
-constexpr wchar_t console_version[] = L"0.4.0";
+constexpr wchar_t console_version[] = SUNWARD_HOOK_VERSION_TEXT;
 constexpr int min_width = 300, min_height = 180;
 constexpr UINT submit_message = WM_APP + 1;
 constexpr UINT keyboard_message = WM_APP + 2;
@@ -37,6 +38,7 @@ constexpr int max_visible_history = 1024;
 HANDLE stop_event = nullptr, ready_event = nullptr;
 std::thread* worker = nullptr;
 DWORD ready_status = SUNWARD_INTERNAL_ERROR;
+SunwardScriptHostV1 diagnostic_callbacks{}; // immutable while worker is running
 
 
 enum class LogTone { Normal, Command, Info, Success, Warning, Error };
@@ -226,6 +228,37 @@ void show(State& s, HWND game) {
 }
 
 void scripts(State& s) {
+    const sunward::sdk::Host host(&diagnostic_callbacks);
+    SunwardHookStatsV1 stats{};
+    if(host.supports(SUNWARD_CAP_MODULE_DIAGNOSTICS)&&host.get_stats(stats)==SUNWARD_OK){
+        append(s,L"Managed ASI: "+std::to_wstring(stats.loaded)+L" loaded / "
+            +std::to_wstring(stats.discovered)+L" discovered | rejected "+std::to_wstring(stats.rejected));
+        uint64_t generation=0;bool mixed=false;
+        constexpr uint32_t limit=64;
+        for(uint32_t i=0;i<std::min(stats.discovered,limit);++i){
+            SunwardModuleDiagnosticsV1 m{};
+            if(host.module_diagnostics(i,m)!=SUNWARD_OK){
+                append(s,L"Module snapshot unavailable; retry scripts.");return;
+            }
+            if(i==0)generation=m.generation;
+            else if(generation!=m.generation)mixed=true;
+            const auto& r=m.info.v1;
+            const auto version=sunward::sdk::version_text(m.pe_file_version,
+                (m.flags&SUNWARD_MODULE_PE_VERSION_KNOWN)!=0);
+            std::wstring line=std::wstring(r.name)+L" | "+sunward::sdk::module_state_text(r.state)
+                +L" | PE "+version;
+            if(m.flags&SUNWARD_MODULE_MANIFEST_PRESENT)
+                line+=L" | manifest "+std::wstring(m.declared_version);
+            if(r.win32_error||r.init_status)
+                line+=L" | error "+std::to_wstring(r.win32_error)+L"/"+std::to_wstring(r.init_status);
+            if(r.ticks)line+=L" | ticks "+std::to_wstring(r.ticks)+L" | max "+std::to_wstring(r.tick_max_us)+L" us";
+            append(s,line);
+        }
+        if(stats.discovered>limit)append(s,L"Output limited to 64 modules.");
+        if(mixed)append(s,L"Samples changed; rerun scripts for a fresh view.");
+        return;
+    }
+    append(s,L"Managed diagnostics unavailable; listing mapped ASI only.");
     HANDLE snap = CreateToolhelp32Snapshot(
         TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, GetCurrentProcessId());
     if (snap == INVALID_HANDLE_VALUE) {
@@ -247,6 +280,32 @@ void scripts(State& s) {
     append(s, L"Mapped ASI modules: " + std::to_wstring(count));
 }
 
+void game_api(State& s) {
+    const sunward::sdk::Host host(&diagnostic_callbacks);
+    SunwardTitleVersionV1 title{};
+    const auto title_status=host.title_version(title);
+    append(s,L"Game version: "+sunward::sdk::version_text(title.package_version,
+        title_status==SUNWARD_OK&&(title.flags&SUNWARD_TITLE_PACKAGE_VERSION_KNOWN)));
+    SunwardGameIntegrationV1 info{};
+    if(host.game_integration(info)==SUNWARD_OK){
+        append(s,L"Guest imports: "+std::to_wstring(info.imports_total-info.imports_missing)+L"/"
+            +std::to_wstring(info.imports_total)+L" | dependencies: "
+            +std::to_wstring(info.dependency_imports_total-info.dependency_imports_missing)+L"/"
+            +std::to_wstring(info.dependency_imports_total));
+        append(s,L"Guest build: "+std::wstring(info.build_blake3,info.build_blake3+64));
+    }else append(s,L"Guest API report unavailable.");
+    append(s,L"Private gameplay APIs: Entity / Player / World / Script VM / Events NOT_READY");
+}
+void session(State& s) {
+    SunwardHookStatsV3 stats{};
+    const sunward::sdk::Host host(&diagnostic_callbacks);
+    if(host.get_stats(stats)!=SUNWARD_OK){append(s,L"Session telemetry unavailable.");return;}
+    append(s,L"Hook completed ticks: "+std::to_wstring(stats.completed_ticks)
+        +L" | input publications: "+std::to_wstring(stats.input_publications));
+    const auto age=[](uint64_t value){return value==SUNWARD_SESSION_AGE_UNKNOWN?
+        std::wstring(L"WAIT"):std::to_wstring(value)+L" ms";};
+    append(s,L"Last Tick: "+age(stats.last_tick_age_ms)+L" | last input: "+age(stats.last_input_age_ms));
+}
 void memory(State& s) {
     PROCESS_MEMORY_COUNTERS_EX p{};
     p.cb = sizeof(p);
@@ -289,7 +348,7 @@ void execute(State& s) {
 
     switch (cmd) {
     case Command::Help:
-        append(s, L"help | clear | status | scripts | memory | uptime | version | history | close");
+        append(s, L"help | clear | status | scripts | api | memory | uptime | version | history | close");
         append(s, L"Enter: run | Tab: complete | Up/Down: history");
         append(s, L"PgUp/PgDn: scroll | Ctrl+Home/End: first/latest | Ctrl+Shift+C: copy");
         append(s, L"Mouse input passes through to the game.");
@@ -306,6 +365,7 @@ void execute(State& s) {
         if (s.canvas) InvalidateRect(s.canvas, nullptr, FALSE);
         break;
     case Command::Status: {
+        session(s);
         append(s, L"Runtime PID: " + std::to_wstring(GetCurrentProcessId()) +
                   L" | Script ABI: " + std::to_wstring(SUNWARD_SCRIPT_ABI));
         wchar_t title[512]{};
@@ -315,6 +375,7 @@ void execute(State& s) {
         break;
     }
     case Command::Scripts: scripts(s); break;
+    case Command::Api: game_api(s); break;
     case Command::Memory: memory(s); break;
     case Command::Uptime:
         append(s, L"Console uptime: " +
@@ -323,6 +384,7 @@ void execute(State& s) {
     case Command::Version:
         append(s, std::wstring(L"Sunward Developer Console ") + console_version +
                   L" | Script Hook ABI " + std::to_wstring(SUNWARD_SCRIPT_ABI));
+        game_api(s);
         break;
     case Command::History: {
         append(s, L"Recent commands:");
@@ -630,7 +692,7 @@ void complete_command(State& s,bool reverse) {
         if(prefix.empty())return;
         constexpr const wchar_t* names[]={
             L"help",L"clear",L"cls",L"status",L"scripts",
-            L"memory",L"mem",L"uptime",L"version",L"history",L"hist",L"close",L"exit"
+            L"memory",L"mem",L"uptime",L"version",L"history",L"hist",L"close",L"exit",L"api"
         };
         for(const auto* name:names){
             if(starts_with_ci(name,prefix))s.completion_matches.emplace_back(name);
@@ -1105,6 +1167,7 @@ void shutdown() {
         delete worker;
         worker = nullptr;
     }
+    diagnostic_callbacks={};
     if (ready_event) {
         CloseHandle(ready_event);
         ready_event = nullptr;
@@ -1116,17 +1179,14 @@ void shutdown() {
 }
 } // namespace
 
-extern "C" __declspec(dllexport) uint32_t __cdecl SunwardScriptAbi() {
-    return SUNWARD_SCRIPT_ABI;
-}
-
-extern "C" __declspec(dllexport) int32_t __cdecl
-SunwardScriptInit(const SunwardScriptHostV1* api) {
+namespace sunward::console {
+int32_t start(const SunwardScriptHostV1* api) {
     const sunward::sdk::Host sdk_host(api);
     const auto checked = sdk_host.require_size(
         offsetof(SunwardScriptHostV1, log) + sizeof(api->log));
     if (checked != SUNWARD_OK) return checked;
     if (worker) return SUNWARD_BUSY;
+    (void)sdk_host.copy_diagnostics(diagnostic_callbacks);
     ready_status = SUNWARD_INTERNAL_ERROR;
     stop_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     ready_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -1147,10 +1207,11 @@ SunwardScriptInit(const SunwardScriptHostV1* api) {
     }
     sdk_host.log_game_identity(L"Developer console");
     sdk_host.log_game_integration(L"Developer console");
-    (void)sdk_host.log(L"Developer console 0.4.0 ready: tilde");
+    (void)sdk_host.log(L"Built-in Developer Console " SUNWARD_HOOK_VERSION_TEXT L" ready: tilde");
     return SUNWARD_OK;
 }
 
-extern "C" __declspec(dllexport) void __cdecl SunwardScriptShutdown() {
+void stop() {
     shutdown();
 }
+} // namespace sunward::console

@@ -332,3 +332,14 @@ VERSIONINFO. A missing or older callback is UNSUPPORTED, not permission
 to substitute the wrapper version. The query is read-only and available
 during the active Hook lifecycle. Schema 3 remains an outer-executable
 version gate for existing plugins, not a title-version check.
+
+## Managed module diagnostics (0.4.10)
+
+SUNWARD_CAP_MODULE_DIAGNOSTICS gates Host::module_diagnostics(index, out).
+SunwardModuleDiagnosticsV1 includes version, generation, sample age, V2
+metrics and independent manifest and PE versions. BUSY means retry later.
+Records use current discovery order, and the final snapshot is retained
+after shutdown until the next Init. Samples are best-effort, not a live
+transaction. Host::copy_diagnostics() copies only read-only callbacks into
+caller-owned storage; never module context or mutable callbacks. Join all
+readers before host unload. The built-in console uses this shared interface.

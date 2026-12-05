@@ -15,8 +15,8 @@ enum SunwardStatus {
     SUNWARD_BUSY = 3, SUNWARD_IO_ERROR = 4, SUNWARD_NOT_READY = 5,
     SUNWARD_INTERNAL_ERROR = 6, SUNWARD_UNSUPPORTED = 7
 };
-#define SUNWARD_HOOK_VERSION 0x00040900u
-#define SUNWARD_HOOK_VERSION_TEXT L"0.4.9"
+#define SUNWARD_HOOK_VERSION 0x00040A00u
+#define SUNWARD_HOOK_VERSION_TEXT L"0.4.10"
 #define SUNWARD_MODULE_NAME_CAPACITY 260u
 #define SUNWARD_TASK_QUEUE_CAPACITY 256u
 #define SUNWARD_TASKS_PER_FRAME 32u
@@ -30,6 +30,7 @@ enum SunwardCapability {
     SUNWARD_CAP_GAME_IDENTITY = 1ull << 6,
     SUNWARD_CAP_GAME_INTEGRATION = 1ull << 7,
     SUNWARD_CAP_TITLE_VERSION = 1ull << 8,
+    SUNWARD_CAP_MODULE_DIAGNOSTICS = 1ull << 9,
     SUNWARD_CAP_ENTITY = 1ull << 16,
     SUNWARD_CAP_PLAYER = 1ull << 17,
     SUNWARD_CAP_WORLD = 1ull << 18,
@@ -118,6 +119,20 @@ typedef struct SunwardModuleInfoV2 {
     SunwardModuleInfoV1 v1;
     uint64_t task_calls, task_total_us, task_max_us, service_calls;
 } SunwardModuleInfoV2;
+enum SunwardModuleDiagnosticFlag {
+    SUNWARD_MODULE_PE_VERSION_KNOWN = 1u,
+    SUNWARD_MODULE_MANIFEST_PRESENT = 2u,
+    SUNWARD_MODULE_COMPATIBILITY_DECLARED = 4u
+};
+// Read-only published record. No guest or plugin pointers.
+typedef struct SunwardModuleDiagnosticsV1 {
+    uint32_t size, version, flags, module_count;
+    uint64_t generation, sample_age_ms;
+    SunwardModuleInfoV2 info;
+    uint16_t pe_file_version[4];
+    wchar_t manifest_id[129], declared_version[129];
+} SunwardModuleDiagnosticsV1;
+typedef int32_t (__cdecl *SunwardGetModuleDiagnosticsFn)(uint32_t, SunwardModuleDiagnosticsV1*, uint32_t);
 typedef int32_t (__cdecl *SunwardGetStatsFn)(SunwardHookStatsV1*, uint32_t);
 typedef int32_t (__cdecl *SunwardMonitorControlFn)(uint32_t enabled);
 // Legacy diagnostic identity of the selected outer EXE. VERSION_KNOWN here
@@ -222,6 +237,8 @@ typedef struct SunwardScriptHostV1 {
     SunwardGetGameIntegrationFn get_game_integration;
     // Optional ABI-1 tail: title package version matched to the running guest.
     SunwardGetTitleVersionFn get_title_version;
+    // Optional ABI-1 tail: read-only, worker-safe module snapshots.
+    SunwardGetModuleDiagnosticsFn get_module_diagnostics;
 } SunwardScriptHostV1;
 typedef uint32_t (__cdecl *SunwardScriptAbiFn)(void);
 typedef int32_t (__cdecl *SunwardScriptInitFn)(const SunwardScriptHostV1*);
@@ -237,6 +254,7 @@ SUNWARD_API int32_t __cdecl SunwardHookGetGameIntegration(SunwardGameIntegration
 SUNWARD_API int32_t __cdecl SunwardHookGetTitleVersion(SunwardTitleVersionV1* out, uint32_t out_size);
 SUNWARD_API int32_t __cdecl SunwardHookGetStats(SunwardHookStatsV1* out, uint32_t out_size);
 SUNWARD_API int32_t __cdecl SunwardHookGetModuleInfo(uint32_t index, SunwardModuleInfoV1* out, uint32_t out_size);
+SUNWARD_API int32_t __cdecl SunwardHookGetModuleDiagnostics(uint32_t index, SunwardModuleDiagnosticsV1* out, uint32_t out_size);
 // Optional ABI-1 extension. The in-process runtime calls this before Init
 // with the exact selected game EXE, not its own runtime executable. Without
 // this export/call the Hook falls back to <game_directory>/GTA6.exe.

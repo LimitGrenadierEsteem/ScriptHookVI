@@ -35,6 +35,20 @@ int wmain(int argc,wchar_t** argv){
     CHECK(SunwardHookGetModuleInfo(0,&r,sizeof(r))==0 && r.state==SUNWARD_MODULE_LOAD_FAILED && r.win32_error!=0);
     CHECK(SunwardHookGetModuleInfo(1,&r,sizeof(r))==0 && r.state==SUNWARD_MODULE_ACTIVE);
     CHECK(SunwardHookGetModuleInfo(2,&r,sizeof(r))==SUNWARD_INVALID_ARGUMENT);
+    SunwardModuleDiagnosticsV1 sample{};
+    CHECK(SunwardHookGetModuleDiagnostics(0,&sample,sizeof(sample))==SUNWARD_OK);
+    CHECK(sample.version==1 && sample.module_count==2 && sample.info.v1.state==SUNWARD_MODULE_LOAD_FAILED);
+    CHECK(SunwardHookGetModuleDiagnostics(1,&sample,sizeof(sample))==SUNWARD_OK);
+    CHECK(sample.info.v1.state==SUNWARD_MODULE_ACTIVE);
+    CHECK(SunwardHookGetModuleDiagnostics(2,&sample,sizeof(sample))==SUNWARD_INVALID_ARGUMENT && sample.size==0);
+    CHECK(SunwardHookGetModuleDiagnostics(0,&sample,sizeof(sample)-1)==SUNWARD_INVALID_ARGUMENT);
+    std::atomic<bool> worker_read{false};
+    std::thread observer([&]{
+        SunwardModuleDiagnosticsV1 copy{};
+        worker_read.store(SunwardHookGetModuleDiagnostics(1,&copy,sizeof(copy))==SUNWARD_OK
+            &&copy.info.v1.state==SUNWARD_MODULE_ACTIVE);
+    });
+    observer.join();CHECK(worker_read.load());
     CHECK(SunwardHookTick(0.01)==0);
     CHECK(SunwardHookTick(0.01)==0);
     CHECK(SunwardHookTick(0.01)==0);
@@ -42,6 +56,8 @@ int wmain(int argc,wchar_t** argv){
     CHECK(SunwardHookGetModuleInfo(1,&r,sizeof(r))==0 && r.state==SUNWARD_MODULE_TICK_DISABLED && r.ticks==2);
     CHECK(SunwardHookShutdown()==0);
     CHECK(SunwardHookGetModuleInfo(1,&r,sizeof(r))==0 && r.state==SUNWARD_MODULE_UNLOADED);
+    CHECK(SunwardHookGetModuleDiagnostics(1,&sample,sizeof(sample))==SUNWARD_OK);
+    CHECK(sample.info.v1.state==SUNWARD_MODULE_UNLOADED&&sample.info.v1.ticks==2);
     fs::remove(root/L"scripts"/L"tick.asi");fs::remove(root/L"scripts"/L"bad.asi");
     fs::copy_file(argv[2],root/L"scripts"/L"quarantine.asi");
     CHECK(SunwardHookInitialize(root.c_str())==0);

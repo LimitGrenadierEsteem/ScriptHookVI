@@ -47,7 +47,7 @@ struct Fixture {
 };
 
 bool defaults(const Settings& settings) {
-    return settings.enabled && !settings.detailed
+    return settings.enabled && settings.console_enabled && !settings.detailed
         && settings.start_visible && settings.toggle_key == VK_F3
         && settings.margin == 12 && settings.opacity == 224
         && settings.animation_duration_ms == 200
@@ -73,6 +73,8 @@ void settings_cases() {
     REQUIRE(!settings.enabled && settings.detailed);
     REQUIRE(settings.margin == 24 && settings.opacity == 192);
 
+    const auto console_off=fixture.write(L"console-off","[Console]\nEnabled=0\n");
+    REQUIRE(!load_settings(console_off.c_str()).console_enabled);
     const auto lower = fixture.write(L"lower", "[Overlay]\nEnabled=1\nDetailed=0\nMargin=0\nOpacity=96\n");
     settings = load_settings(lower.c_str());
     REQUIRE(settings.enabled && !settings.detailed && settings.margin == 0 && settings.opacity == 96);
@@ -287,7 +289,7 @@ void status_cases() {
     health.v2.v1.size=sizeof(SunwardHookStatsV2);
     REQUIRE(describe_health(&health)==L"Frame / input: no telemetry");
     auto text = describe(&stats, false);
-    REQUIRE(text.status == L"v0.4.9 | ABI 1 | LOADED");
+    REQUIRE(text.status == L"v0.4.10 | ABI 1 | LOADED");
     REQUIRE(text.summary == L"Loaded 2 ASI | Tick-active 1");
     REQUIRE(text.hint == L"F3  HIDE / SHOW");
     REQUIRE(text.activity == L"Found 3 | Tasks 7/9 | Svc 4");
@@ -306,14 +308,14 @@ void status_cases() {
     REQUIRE(text.summary == L"Loaded 2 ASI | Tick-active 0" && !text.warning);
     stats.v1.loaded = 0;
     text = describe(&stats, false);
-    REQUIRE(text.status == L"v0.4.9 | ABI 1 | LOADED");
+    REQUIRE(text.status == L"v0.4.10 | ABI 1 | LOADED");
     REQUIRE(text.summary == L"Loaded 0 ASI | Tick-active 0");
     REQUIRE(!text.warning);
     stats.v1.loaded = 2;
     stats.v1.tick_active = 1;
     stats.v1.rejected = 1;
     text = describe(&stats, false);
-    REQUIRE(text.status == L"v0.4.9 | ABI 1 | CHECK LOG" && text.warning);
+    REQUIRE(text.status == L"v0.4.10 | ABI 1 | CHECK LOG" && text.warning);
     REQUIRE(text.summary == L"Loaded 2 ASI | Tick-active 1");
     // A compact card must still explain an unhealthy state.
     REQUIRE(text.detail == L"Rejected 1 | Quarantined 0 | Errors 0");
@@ -347,7 +349,7 @@ void status_cases() {
     stats.v1.callback_errors = std::numeric_limits<std::uint64_t>::max();
     stats.task_errors = std::numeric_limits<std::uint64_t>::max();
     text = describe(&stats, true);
-    REQUIRE(text.status == L"v0.4.9 | ABI 1 | CHECK LOG");
+    REQUIRE(text.status == L"v0.4.10 | ABI 1 | CHECK LOG");
     REQUIRE(text.summary == L"Loaded 9999+ ASI | Tick-active 9999+");
     REQUIRE(text.detail == L"Rejected 99+ | Quarantined 99+ | Errors 99+");
     REQUIRE(text.status.size() < 48 && text.summary.size() < 48 && text.detail.size() < 48);
@@ -355,7 +357,7 @@ void status_cases() {
     REQUIRE(text.hint == L"F3  HIDE / SHOW");
 
     text = describe(nullptr, true);
-    REQUIRE(text.warning && text.status == L"v0.4.9 | ABI 1 | STATUS UNAVAILABLE");
+    REQUIRE(text.warning && text.status == L"v0.4.10 | ABI 1 | STATUS UNAVAILABLE");
     REQUIRE(text.summary == L"Waiting for host statistics" && text.detail.empty()
         && text.activity.empty());
     REQUIRE(text.hint == L"F3  HIDE / SHOW");

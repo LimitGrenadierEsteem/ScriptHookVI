@@ -16,6 +16,23 @@ inline std::wstring version_text(const uint16_t (&v)[4], bool known) {
         + L"." + std::to_wstring(v[2]) + L"." + std::to_wstring(v[3]);
 }
 
+inline const wchar_t* module_state_text(uint32_t state) noexcept {
+    switch(state){
+    case SUNWARD_MODULE_DISCOVERED:return L"DISCOVERED";
+    case SUNWARD_MODULE_LOAD_FAILED:return L"LOAD_FAILED";
+    case SUNWARD_MODULE_ABI_REJECTED:return L"ABI_REJECTED";
+    case SUNWARD_MODULE_INIT_FAILED:return L"INIT_FAILED";
+    case SUNWARD_MODULE_ACTIVE:return L"ACTIVE";
+    case SUNWARD_MODULE_TICK_DISABLED:return L"TICK_DISABLED";
+    case SUNWARD_MODULE_UNLOADED:return L"UNLOADED";
+    case SUNWARD_MODULE_QUARANTINED:return L"QUARANTINED";
+    case SUNWARD_MODULE_DISABLED:return L"DISABLED";
+    case SUNWARD_MODULE_DEPENDENCY_FAILED:return L"DEPENDENCY_FAILED";
+    case SUNWARD_MODULE_GAME_VERSION_REJECTED:return L"GAME_VERSION_REJECTED";
+    default:return L"UNKNOWN";
+    }
+}
+
 // Borrowed ABI-1 view, not an owning connection. The host table/context must
 // remain alive and unchanged through the call. Reset stored views in Shutdown;
 // never use them after the module is stopped or unloaded. This wrapper does
@@ -140,6 +157,43 @@ public:
                 + std::to_wstring(info.features);
             (void)log(line.c_str());
         } catch (...) {}
+    }
+
+    int32_t module_diagnostics(uint32_t index, SunwardModuleDiagnosticsV1& output) const noexcept {
+        output={};
+        SunwardGetModuleDiagnosticsFn function=nullptr;
+        const auto ready=callback(&SunwardScriptHostV1::get_module_diagnostics,
+            offsetof(SunwardScriptHostV1,get_module_diagnostics)+sizeof(function),
+            SUNWARD_CAP_MODULE_DIAGNOSTICS,function);
+        if(ready!=SUNWARD_OK)return ready;
+        const auto result=invoke([&]{return function(index,&output,sizeof(output));});
+        if(result!=SUNWARD_OK){output={};return result;}
+        if(output.size<sizeof(output)||output.version!=1){output={};return SUNWARD_UNSUPPORTED;}
+        return SUNWARD_OK;
+    }
+
+    // Read-only callbacks only; no plugin context or mutable callbacks.
+    // Caller owns this table and must join readers before host unload.
+    int32_t copy_diagnostics(SunwardScriptHostV1& output) const noexcept {
+        output={};
+        const auto ready=status();
+        if(ready!=SUNWARD_OK)return ready;
+        output.size=sizeof(output);output.abi=SUNWARD_SCRIPT_ABI;
+        auto copy=[&](auto field,size_t end,uint64_t cap,auto& target){
+            if(callback(field,end,cap,target)==SUNWARD_OK)output.capabilities|=cap;
+        };
+        copy(&SunwardScriptHostV1::get_stats,
+            offsetof(SunwardScriptHostV1,get_stats)+sizeof(output.get_stats),0,output.get_stats);
+        copy(&SunwardScriptHostV1::get_title_version,
+            offsetof(SunwardScriptHostV1,get_title_version)+sizeof(output.get_title_version),
+            SUNWARD_CAP_TITLE_VERSION,output.get_title_version);
+        copy(&SunwardScriptHostV1::get_game_integration,
+            offsetof(SunwardScriptHostV1,get_game_integration)+sizeof(output.get_game_integration),
+            SUNWARD_CAP_GAME_INTEGRATION,output.get_game_integration);
+        copy(&SunwardScriptHostV1::get_module_diagnostics,
+            offsetof(SunwardScriptHostV1,get_module_diagnostics)+sizeof(output.get_module_diagnostics),
+            SUNWARD_CAP_MODULE_DIAGNOSTICS,output.get_module_diagnostics);
+        return SUNWARD_OK;
     }
 
     int32_t monitor_control(bool enabled) const noexcept {

@@ -1,5 +1,6 @@
 #include "sunward_script_hook.h"
-#include "../scripts/console/commands.h"
+#include "../src/console/commands.h"
+#include <fstream>
 #include <windows.h>
 #include <filesystem>
 #include <iostream>
@@ -10,14 +11,15 @@ using sunward::console::parse;
 namespace fs=std::filesystem;
 #define CHECK(x) do { if(!(x)){std::cerr<<"FAIL: " #x "\n";return 1;} }while(0)
 int wmain(int argc,wchar_t** argv){
-    CHECK(argc==2 || argc==3);
-    const bool interactive=argc==3 && std::wstring(argv[2])==L"--interactive";
-    const bool capture=argc==3 && !interactive;
+    CHECK(argc==1 || argc==2);
+    const bool interactive=argc==2 && std::wstring(argv[1])==L"--interactive";
+    const bool capture=argc==2 && !interactive;
     CHECK(parse(L"  HELP\t")==Command::Help);
     CHECK(parse(L"?")==Command::Help);
     CHECK(parse(L"cls")==Command::Clear);
     CHECK(parse(L"status")==Command::Status);
     CHECK(parse(L"scripts")==Command::Scripts);
+    CHECK(parse(L"api")==Command::Api);
     CHECK(parse(L"mem")==Command::Memory);
     CHECK(parse(L"uptime")==Command::Uptime);
     CHECK(parse(L"version")==Command::Version);
@@ -52,10 +54,15 @@ int wmain(int argc,wchar_t** argv){
     struct Cleanup{fs::path p;~Cleanup(){std::error_code e;fs::remove_all(p,e);}}cleanup{root};
     CHECK(SunwardHookInitialize(root.c_str())==SUNWARD_OK);
     CHECK(SunwardHookLoadedCount()==0);
+    HWND first=FindWindowW(L"SunwardDeveloperConsoleV1",nullptr);
+    CHECK(first!=nullptr);
     CHECK(SunwardHookShutdown()==SUNWARD_OK);
-    fs::copy_file(argv[1],root/L"scripts"/L"SunwardDeveloperConsole.asi");
+    CHECK(!IsWindow(first));
+    // A stale legacy ASI is ignored, not mapped and never counted.
+    {std::ofstream f(root/L"scripts"/L"SunwardDeveloperConsole.asi");f<<"legacy fixture";}
     CHECK(SunwardHookInitialize(root.c_str())==SUNWARD_OK);
-    CHECK(SunwardHookLoadedCount()==1);
+    CHECK(SunwardHookLoadedCount()==0);
+    CHECK(GetModuleHandleW(L"SunwardDeveloperConsole.asi")==nullptr);
     HWND console=FindWindowW(L"SunwardDeveloperConsoleV1",nullptr);
     CHECK(console!=nullptr);
     const LONG_PTR exstyle=GetWindowLongPtrW(console,GWL_EXSTYLE);
@@ -82,10 +89,12 @@ int wmain(int argc,wchar_t** argv){
     };
     CHECK(run(L"help",L"help | clear"));
     CHECK(run(L"status",L"Runtime PID:"));
-    CHECK(run(L"scripts",L"SunwardDeveloperConsole.asi"));
+    CHECK(run(L"scripts",L"Managed ASI: 0 loaded / 0 discovered"));
+    CHECK(run(L"api",L"Game version: UNKNOWN"));
+    CHECK(run(L"status",L"Hook completed ticks:"));
     CHECK(run(L"memory",L"Private commit:"));
     CHECK(run(L"uptime",L"Console uptime:"));
-    CHECK(run(L"version",L"Developer Console 0.4.0"));
+    CHECK(run(L"version",L"Developer Console 0.4.10"));
     CHECK(run(L"history",L"Recent commands:"));
     CHECK(run(L"bogus",L"Unknown command."));
     wchar_t current[513]{};
@@ -198,12 +207,12 @@ int wmain(int argc,wchar_t** argv){
     for(int i=0;i<80;++i){
         wchar_t transcript[16384]{};
         SendMessageW(output,WM_GETTEXT,16384,reinterpret_cast<LPARAM>(transcript));
-        if(std::wstring(transcript).find(L"Developer Console 0.4.0")!=std::wstring::npos)break;
+        if(std::wstring(transcript).find(L"Developer Console 0.4.10")!=std::wstring::npos)break;
         Sleep(10);
     }
     wchar_t transcript[16384]{};
     SendMessageW(output,WM_GETTEXT,16384,reinterpret_cast<LPARAM>(transcript));
-    CHECK(std::wstring(transcript).find(L"Developer Console 0.4.0")!=std::wstring::npos);
+    CHECK(std::wstring(transcript).find(L"Developer Console 0.4.10")!=std::wstring::npos);
     CHECK(type_text(L"hel"));
     CHECK(wait_input(L"hel"));
     CHECK(tap(VK_UP));
@@ -219,7 +228,7 @@ int wmain(int argc,wchar_t** argv){
 
     } // interactive keyboard contract; no SendInput in the deterministic test.
     fs::path captures;
-    if(capture){captures=argv[2];fs::create_directories(captures);}
+    if(capture){captures=argv[1];fs::create_directories(captures);}
     CHECK(console_capture(console,canvas,input,900,420,captures.empty()?fs::path{}:captures/L"console-900x420.bmp"));
     std::uint64_t latest=0,older=0,restored=0;
     CHECK(console_capture(console,canvas,input,900,420,{},&latest));
