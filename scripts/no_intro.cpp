@@ -89,6 +89,7 @@ SunwardScriptInit(const SunwardScriptHostV1* host) noexcept {
             : L"NoIntro: observation only, no matching signature configured");
     }
     view.log_game_identity(L"NoIntro");
+    view.log_game_integration(L"NoIntro");
     const auto file = configuration::adjacent_path(&module_anchor, L"SunwardNoIntro.ini");
     if (configuration::create_if_missing(file, defaults)
         == configuration::CreateResult::unavailable)

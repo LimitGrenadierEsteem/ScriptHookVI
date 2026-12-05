@@ -11,6 +11,8 @@ namespace fs=std::filesystem;
 #define CHECK(x) do { if(!(x)){std::cerr<<"FAIL: " #x "\n";return 1;} }while(0)
 int wmain(int argc,wchar_t** argv){
     CHECK(argc==2 || argc==3);
+    const bool interactive=argc==3 && std::wstring(argv[2])==L"--interactive";
+    const bool capture=argc==3 && !interactive;
     CHECK(parse(L"  HELP\t")==Command::Help);
     CHECK(parse(L"?")==Command::Help);
     CHECK(parse(L"cls")==Command::Clear);
@@ -35,9 +37,18 @@ int wmain(int argc,wchar_t** argv){
         WS_OVERLAPPEDWINDOW|WS_VISIBLE,100,100,960,640,nullptr,nullptr,
         GetModuleHandleW(nullptr),nullptr);
     CHECK(game!=nullptr);
-    ShowWindow(game,SW_SHOW);
-    SetForegroundWindow(game);
-    Sleep(50);
+    if(interactive){
+        ShowWindow(game,SW_SHOW);
+        SetForegroundWindow(game);
+        for(int i=0;i<100 && GetForegroundWindow()!=game;++i)Sleep(10);
+        if(GetForegroundWindow()!=game){
+            DestroyWindow(game);
+            UnregisterClassW(L"sgaWindowClass",GetModuleHandleW(nullptr));
+            std::error_code e;fs::remove_all(root,e);
+            std::cout<<"SKIP: desktop did not grant foreground to the test window; no keyboard input sent\n";
+            return 77;
+        }
+    }
     struct Cleanup{fs::path p;~Cleanup(){std::error_code e;fs::remove_all(p,e);}}cleanup{root};
     CHECK(SunwardHookInitialize(root.c_str())==SUNWARD_OK);
     CHECK(SunwardHookLoadedCount()==0);
@@ -50,7 +61,8 @@ int wmain(int argc,wchar_t** argv){
     const LONG_PTR exstyle=GetWindowLongPtrW(console,GWL_EXSTYLE);
     CHECK((exstyle&WS_EX_NOACTIVATE)!=0);
     CHECK((exstyle&WS_EX_TRANSPARENT)!=0);
-    CHECK(GetForegroundWindow()==game);
+    CHECK(GetForegroundWindow()!=console);
+    if(interactive)CHECK(GetForegroundWindow()==game);
     CHECK(!IsWindowVisible(console));
     HWND output=nullptr,input=nullptr,child=nullptr;
     while((child=FindWindowExW(console,child,L"EDIT",nullptr))!=nullptr){
@@ -135,7 +147,12 @@ int wmain(int argc,wchar_t** argv){
     SendMessageW(input,WM_SETTEXT,0,reinterpret_cast<LPARAM>(L""));
     // Real keyboard input: the game stays foreground, the overlay never activates,
     // and the mouse capture remains empty while command entry is in progress.
+    if(interactive){
     auto send_key=[&](WORD vk,bool release=false){
+        if(GetForegroundWindow()!=game){
+            std::cerr<<"FAIL: game test window lost foreground; no further keyboard input sent\n";
+            return false;
+        }
         INPUT in{};in.type=INPUT_KEYBOARD;const UINT mapped_scan=MapVirtualKeyW(vk,MAPVK_VK_TO_VSC_EX);
         in.ki.wScan=static_cast<WORD>(mapped_scan&0xff);
         in.ki.dwFlags=KEYEVENTF_SCANCODE|(release?KEYEVENTF_KEYUP:0)|((vk==VK_UP||vk==VK_DOWN||vk==VK_LEFT||vk==VK_RIGHT||vk==VK_HOME||vk==VK_END||vk==VK_PRIOR||vk==VK_NEXT||vk==VK_INSERT||vk==VK_DELETE)?KEYEVENTF_EXTENDEDKEY:0);
@@ -200,8 +217,9 @@ int wmain(int argc,wchar_t** argv){
     CHECK(!IsWindowVisible(console));
     CHECK(GetForegroundWindow()==game);
 
+    } // interactive keyboard contract; no SendInput in the deterministic test.
     fs::path captures;
-    if(argc==3){captures=argv[2];fs::create_directories(captures);}
+    if(capture){captures=argv[2];fs::create_directories(captures);}
     CHECK(console_capture(console,canvas,input,900,420,captures.empty()?fs::path{}:captures/L"console-900x420.bmp"));
     std::uint64_t latest=0,older=0,restored=0;
     CHECK(console_capture(console,canvas,input,900,420,{},&latest));

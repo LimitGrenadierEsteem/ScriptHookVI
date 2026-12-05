@@ -1146,6 +1146,7 @@ SunwardScriptInit(const SunwardScriptHostV1* api) {
         return SUNWARD_INTERNAL_ERROR;
     }
     sdk_host.log_game_identity(L"Developer console");
+    sdk_host.log_game_integration(L"Developer console");
     (void)sdk_host.log(L"Developer console 0.4.0 ready: tilde");
     return SUNWARD_OK;
 }

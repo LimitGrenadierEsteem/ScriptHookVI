@@ -1,6 +1,6 @@
 # Script Hook VI 0.4.5 (ABI 1)
 
-> **Development snapshot (0.4.7, work in progress).** The guest-integration changes have not yet passed a complete Release build, runtime integration test, or in-game validation. This is source code, not a release.
+> **Development snapshot (0.4.7, work in progress).** The host Release build and isolated SDK tests pass (22 passed, 1 interactive keyboard test skipped because the desktop denied foreground focus). Runtime integration and in-game validation are still pending. This is a development snapshot, not an installed game release.
 
 This independent checkout contains the ScriptHook host, CDK/SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
@@ -510,3 +510,9 @@ Schema 4 plugin manifests use game_builds with exact 64-character BLAKE3
 identities; schema 3 game_file_versions remains a wrapper PE version check.
 No Entity/Player/World API is advertised until its calling convention,
 object lifetime, thread ownership and build guards are independently verified.
+
+### Gameplay API and validation status
+
+The optional ABI-1 integration report records measured import-binding evidence and runtime adapter status. It is not a callable private gameplay interface. Entity, Player, World, Script VM and game events are reserved extension queries; they return NOT_READY and their capabilities stay unset until a verified native implementation is available.
+
+The deterministic Developer Console test checks commands, history, completion, native rendering, resource lifetime and reload. The separate developer_console_keyboard test requires an interactive foreground window. CTest marks it skipped if Windows does not grant that prerequisite; a skip is not a keyboard pass. After the test starts, lost focus fails it and prevents further keyboard input.

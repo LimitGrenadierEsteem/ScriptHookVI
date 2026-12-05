@@ -265,7 +265,9 @@ int32_t __cdecl query_api(void* context, const wchar_t* name, uint32_t major,
     }
     if (wcscmp(name, SUNWARD_ENTITY_API_NAME) == 0
         || wcscmp(name, SUNWARD_PLAYER_API_NAME) == 0
-        || wcscmp(name, SUNWARD_WORLD_API_NAME) == 0) return SUNWARD_NOT_READY;
+        || wcscmp(name, SUNWARD_WORLD_API_NAME) == 0
+        || wcscmp(name, SUNWARD_SCRIPT_VM_API_NAME) == 0
+        || wcscmp(name, SUNWARD_GAME_EVENTS_API_NAME) == 0) return SUNWARD_NOT_READY;
     if (wcscmp(name, SUNWARD_SERVICES_API_NAME) != 0 || major != 1 || minimum_minor > 0)
         return SUNWARD_UNSUPPORTED;
     if (out_size < sizeof(SunwardServicesApiV1)) return SUNWARD_INVALID_ARGUMENT;

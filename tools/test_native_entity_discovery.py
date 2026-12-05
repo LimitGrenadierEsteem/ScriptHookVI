@@ -75,6 +75,22 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             inventory(image)
 
+    def test_guarded_payload_requires_both_hashes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            p=pathlib.Path(directory)/"wrapped.exe"
+            payload=synthetic_image()
+            prefix=b"MZ"+b"\\0"*62
+            data=prefix+payload+b"SUNWARD-GUARD-V1"+struct.pack("<QQ",len(prefix),len(payload))
+            p.write_bytes(data)
+            wrapper_hash=hashlib.sha256(data).hexdigest()
+            payload_hash=hashlib.sha256(payload).hexdigest()
+            report=scan(p,wrapper_hash,payload_hash)
+            self.assertEqual(report["payload_sha256"],payload_hash)
+            self.assertEqual(report["unique_vtable_linked_types"],1)
+            with self.assertRaisesRegex(ValueError,"payload SHA-256 mismatch"):
+                scan(p,wrapper_hash,"0"*64)
+            self.assertEqual(p.read_bytes(),data)
+
     def test_hash_gate_and_read_only_file(self):
         with tempfile.TemporaryDirectory() as directory:
             p = pathlib.Path(directory) / "fixture.exe"

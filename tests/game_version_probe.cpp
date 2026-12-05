@@ -65,6 +65,19 @@ void tests(const fs::path& fixture_executable) {
     integration.tls_callback_count=2;
     memset(integration.build_blake3,'a',64);
     strcpy_s(integration.codeview_key,"2A6912BAEB4F427F4C4C44205044422E1");
+    static_assert(sizeof(SunwardGameIntegrationV1)==224);
+    auto invalid=integration;
+    invalid.size=8;
+    REQUIRE(SunwardHookConfigureGameIntegration(&invalid)==SUNWARD_INVALID_ARGUMENT);
+    invalid=integration;invalid.imports_missing=1;
+    REQUIRE(SunwardHookConfigureGameIntegration(&invalid)==SUNWARD_INVALID_ARGUMENT);
+    REQUIRE(sizeof(integration)==224);
+    auto invalid_integration=integration;
+    invalid_integration.build_blake3[0]='g';
+    REQUIRE(SunwardHookConfigureGameIntegration(&invalid_integration)==SUNWARD_INVALID_ARGUMENT);
+    invalid_integration=integration;
+    ++invalid_integration.imports_total;
+    REQUIRE(SunwardHookConfigureGameIntegration(&invalid_integration)==SUNWARD_INVALID_ARGUMENT);
     REQUIRE(SunwardHookConfigureGameIntegration(&integration)==SUNWARD_OK);
     REQUIRE(fs::create_directory(fixture.root/L"scripts"));
     const auto script=fixture.root/L"scripts"/L"version-dependent.asi";
@@ -109,7 +122,7 @@ void tests(const fs::path& fixture_executable) {
     assert_contains(log, "Hook: 0.4.7");
     assert_contains(log, "Guest build BLAKE3: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     assert_contains(log, "Imports=587/587 (HLE=93, Host=456, Title=38, Missing=0)");
-    assert_contains(log, "Game/runtime APIs connected:");
+    assert_contains(log, "Game/runtime API binding and adapter evidence:");
     assert_contains(log, "pcvm memory API");
     assert_contains(log, "Gameplay API status: Entity, Player and World interfaces are not exposed");
     assert_contains(log, "ABI: 1");

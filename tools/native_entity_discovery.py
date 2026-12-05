@@ -20,6 +20,8 @@ CATEGORIES = {
     "player": rb"player|pedestrian|cped",
     "world": rb"world|scene",
     "simulation": rb"simulation|scheduler|scriptthread|gamethread|jobmanager",
+    "script_vm": rb"script|virtualmachine|bytecode|interpreter|nativehandler|scrthread|scrprogram",
+    "game_events": rb"event|dispatcher|notification|messagebus|observer",
 }
 MARKERS = {
     "std": rb"std@@|@std@", "rage": rb"@rage@@|@rage@",
@@ -139,7 +141,7 @@ def inventory(data):
     }
 
 
-def scan(path, expected):
+def scan(path, expected, payload_expected=None):
     if not re.fullmatch(r"[a-fA-F0-9]{64}", expected):
         raise ValueError("expected SHA-256 must contain exactly 64 hex digits")
     path = pathlib.Path(path)
@@ -150,23 +152,42 @@ def scan(path, expected):
         actual = hashlib.sha256(data).hexdigest()
         if actual != expected.lower():
             raise ValueError("SHA-256 mismatch; discovery refused")
-        result = inventory(data)
+        payload_sha = None
+        payload_size = None
+        if payload_expected is not None:
+            if not re.fullmatch(r"[a-fA-F0-9]{64}", payload_expected):
+                raise ValueError("invalid expected payload SHA-256")
+            if len(data)<96 or data[-32:-16]!=b"SUNWARD-GUARD-V1":
+                raise ValueError("expected guarded executable footer")
+            start,size=struct.unpack_from("<QQ",data,len(data)-16)
+            if start<64 or size<64 or start+size!=len(data)-32:
+                raise ValueError("invalid guarded image bounds")
+            payload=data[start:start+size]
+            payload_sha=hashlib.sha256(payload).hexdigest()
+            if payload_sha!=payload_expected.lower():
+                raise ValueError("payload SHA-256 mismatch; discovery refused")
+            payload_size=len(payload)
+            result=inventory(payload)
+        else:
+            result = inventory(data)
         if hashlib.sha256(data).hexdigest() != actual:
             raise ValueError("image changed during scan")
     after = path.stat()
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError("file changed during scan")
     return {"schema": "sunward.native_entity_discovery.v1",
-            "sha256": actual, "size_bytes": before.st_size, **result}
+            "sha256": actual, "size_bytes": before.st_size,
+            "payload_sha256": payload_sha, "payload_size_bytes": payload_size, **result}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=pathlib.Path)
     parser.add_argument("--expected-sha256", required=True)
+    parser.add_argument("--expected-payload-sha256")
     args = parser.parse_args()
     try:
-        print(json.dumps(scan(args.executable, args.expected_sha256), indent=2))
+        print(json.dumps(scan(args.executable, args.expected_sha256, args.expected_payload_sha256), indent=2))
     except (OSError, ValueError, struct.error) as error:
         print(f"discovery refused: {error}", file=sys.stderr)
         return 2

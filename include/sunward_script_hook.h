@@ -32,7 +32,9 @@ enum SunwardCapability {
     SUNWARD_CAP_ENTITY = 1ull << 16,
     SUNWARD_CAP_PLAYER = 1ull << 17,
     SUNWARD_CAP_WORLD = 1ull << 18,
-    SUNWARD_CAP_INPUT = 1ull << 19
+    SUNWARD_CAP_INPUT = 1ull << 19,
+    SUNWARD_CAP_SCRIPT_VM = 1ull << 20,
+    SUNWARD_CAP_GAME_EVENTS = 1ull << 21
 };
 typedef void (__cdecl *SunwardTaskFn)(void* context);
 typedef int32_t (__cdecl *SunwardServiceFn)(void* context, const void* request,

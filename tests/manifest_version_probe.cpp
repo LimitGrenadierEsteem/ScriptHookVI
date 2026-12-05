@@ -1,5 +1,6 @@
 #include "manifest.h"
 #include <windows.h>
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -156,8 +157,10 @@ int main() {
         f.rejects(provider("1.3.0"),R"({"schema":3,"id":"consumer","version":"1.0.0","game_file_versions":["3.6.1.42","3.6.1.42"]})");
         f.metadata(provider("1.3.0"), R"({"schema":4,"id":"consumer","version":"1.0.0","game_builds":["95c24bede05a86a50481df15412d59dc117a6b949bc190ceff1084e4fb3a22f9"]})");
         const auto exact_build=f.plan();
-        check(exact_build[0].game_builds.size()==1
-            &&exact_build[0].game_builds[0]=="95c24bede05a86a50481df15412d59dc117a6b949bc190ceff1084e4fb3a22f9",
+        const auto match=std::find_if(exact_build.begin(),exact_build.end(),
+            [](const auto& spec){return spec.id=="consumer";});
+        check(match!=exact_build.end()&&match->game_builds.size()==1
+            &&match->game_builds[0]=="95c24bede05a86a50481df15412d59dc117a6b949bc190ceff1084e4fb3a22f9",
             "schema 4 exact guest build identity");
         f.rejects(provider("1.3.0"),R"({"schema":4,"id":"consumer","version":"1.0.0","game_builds":["not-a-hash"]})");
         f.rejects(provider("1.3.0"),R"({"schema":4,"id":"consumer","version":"1.0.0","game_builds":[]})");

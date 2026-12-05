@@ -9,6 +9,7 @@
 #include <cstring>
 #include <cwchar>
 #include <unordered_map>
+static_assert(sizeof(SunwardGameIntegrationV1)==224,"Sunward game integration ABI layout");
 namespace {
 std::filesystem::path configured_game_executable;
 std::mutex game_identity_mutex;
@@ -79,7 +80,7 @@ void log_game_integration(const SunwardGameIntegrationV1& info) noexcept {
             sunward::log::message(L"Guest CodeView/PDB identity: unavailable");
         }
         if(info.export_flags&SUNWARD_GAME_EXPORT_PC_ALLOCATION_HOOKS)
-            sunward::log::message(L"Guest export connected: __PcAllocationHooks__ (memory ABI; not a gameplay API)");
+            sunward::log::message(L"Guest export present: __PcAllocationHooks__ (not a callable gameplay API)");
         struct Feature{uint64_t bit;const wchar_t* name;};
         static constexpr Feature features[]={
             {SUNWARD_GAME_FEATURE_ORIGIN_FRAME_CALLBACK,L"ORIGIN frame callback"},
@@ -108,8 +109,8 @@ void log_game_integration(const SunwardGameIntegrationV1& info) noexcept {
             connected+=feature.name;
         }
         if(connected.empty())connected=L"none reported";
-        sunward::log::message((L"Game/runtime APIs connected: "+connected).c_str());
-        sunward::log::message(L"Gameplay API status: Entity, Player and World interfaces are not exposed; ABI/object lifetime remains unverified");
+        sunward::log::message((L"Game/runtime API binding and adapter evidence: "+connected).c_str());
+        sunward::log::message(L"Gameplay API status: Entity, Player and World interfaces are not exposed; ABI/object lifetime remains unverified. Script VM and game events: NOT_READY");
     } catch(...) {
         sunward::log::message(L"Guest API integration report formatting failed");
     }
@@ -202,13 +203,13 @@ extern "C" int32_t __cdecl SunwardHookConfigureGameIntegration(const SunwardGame
     if(!gate.acquired||owner.load(std::memory_order_acquire)
         ||quarantined.load(std::memory_order_acquire))return SUNWARD_BUSY;
     if(!info){publish_integration({});return SUNWARD_OK;}
+    if(info->size<sizeof(*info)||info->version!=SUNWARD_GAME_INTEGRATION_VERSION)return SUNWARD_INVALID_ARGUMENT;
     const uint64_t main_sum=static_cast<uint64_t>(info->imports_hle)+info->imports_host
         +info->imports_title+info->imports_missing;
     const uint64_t dependency_sum=static_cast<uint64_t>(info->dependency_imports_hle)
         +info->dependency_imports_host+info->dependency_imports_title
         +info->dependency_imports_missing;
-    if(info->size<sizeof(*info)||info->version!=SUNWARD_GAME_INTEGRATION_VERSION
-        ||info->machine!=SUNWARD_GAME_MACHINE_X64||!info->image_base||!info->image_size
+    if(info->machine!=SUNWARD_GAME_MACHINE_X64||!info->image_base||!info->image_size
         ||!(info->flags&SUNWARD_GAME_INTEGRATION_REPORT_COMPLETE)
         ||!valid_hex(info->build_blake3,64,sizeof(info->build_blake3))
         ||((info->flags&SUNWARD_GAME_INTEGRATION_CODEVIEW_PRESENT)
@@ -218,6 +219,7 @@ extern "C" int32_t __cdecl SunwardHookConfigureGameIntegration(const SunwardGame
         ||info->imports_total>1000000||info->dependency_imports_total>1000000)
         return SUNWARD_INVALID_ARGUMENT;
     auto copy=*info;copy.size=sizeof(copy);
+    for(auto& c:copy.build_blake3)if(c>='A'&&c<='F')c=static_cast<char>(c-'A'+'a');
     publish_integration(copy);
     return SUNWARD_OK;
 }
@@ -328,7 +330,7 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
             log_game_integration(integration);
         } else {
             sunward::log::message(L"Guest API integration report: NOT SUPPLIED by runtime; only executable PE identity is known");
-            sunward::log::message(L"Gameplay API status: Entity, Player and World interfaces are not exposed; ABI/object lifetime remains unverified");
+            sunward::log::message(L"Gameplay API status: Entity, Player and World interfaces are not exposed; ABI/object lifetime remains unverified. Script VM and game events: NOT_READY");
         }
         const auto plan=sunward::plan_scripts(scripts,paths);
         paths.clear();
@@ -390,7 +392,7 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
             const auto total=integration.imports_total+integration.dependency_imports_total;
             const auto missing=integration.imports_missing+integration.dependency_imports_missing;
             wchar_t api_summary[64]{};
-            swprintf_s(api_summary,L"API %u/%u imports | %u features",
+            swprintf_s(api_summary,L"API %u/%u bound | %u reported",
                 total-missing,total,bit_count(integration.features));
             wcsncpy_s(overlay_settings.api_summary,_countof(overlay_settings.api_summary),api_summary,_TRUNCATE);
         }

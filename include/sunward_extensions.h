@@ -9,6 +9,8 @@ extern "C" {
 #define SUNWARD_ENTITY_API_NAME L"sunward.entity"
 #define SUNWARD_PLAYER_API_NAME L"sunward.player"
 #define SUNWARD_WORLD_API_NAME L"sunward.world"
+#define SUNWARD_SCRIPT_VM_API_NAME L"sunward.script_vm"
+#define SUNWARD_GAME_EVENTS_API_NAME L"sunward.game_events"
 #define SUNWARD_SERVICE_CALL_DEPTH_LIMIT 16u
 
 typedef struct SunwardApiHeaderV1 {
@@ -40,7 +42,7 @@ typedef struct SunwardServicesApiV1 {
     SunwardCallServiceV2Fn call_service;
 } SunwardServicesApiV1;
 
-// Entity/Player/World names are reserved. They return NOT_READY and their
+// Entity/Player/World/Script VM/Game Events names are reserved. They return NOT_READY and their
 // capabilities remain unset until a verified game adapter is available.
 // No game addresses, object layouts, or native function signatures are defined here.
 

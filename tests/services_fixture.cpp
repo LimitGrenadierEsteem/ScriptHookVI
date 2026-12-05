@@ -54,10 +54,10 @@ void check_query_contract() {
         1, 1, &out.table, sizeof(out.table)) == SUNWARD_UNSUPPORTED);
     check(host.query_api(host.module_context, L"unknown.feature",
         1, 0, &out.table, sizeof(out.table)) == SUNWARD_UNSUPPORTED);
-    for (const auto* name : {SUNWARD_ENTITY_API_NAME, SUNWARD_PLAYER_API_NAME, SUNWARD_WORLD_API_NAME})
+    for (const auto* name : {SUNWARD_ENTITY_API_NAME, SUNWARD_PLAYER_API_NAME, SUNWARD_WORLD_API_NAME, SUNWARD_SCRIPT_VM_API_NAME, SUNWARD_GAME_EVENTS_API_NAME})
         check(host.query_api(host.module_context, name, 1, 0, &out.table,
             sizeof(out.table)) == SUNWARD_NOT_READY);
-    check((host.capabilities & (SUNWARD_CAP_ENTITY | SUNWARD_CAP_PLAYER | SUNWARD_CAP_WORLD)) == 0);
+    check((host.capabilities & (SUNWARD_CAP_ENTITY | SUNWARD_CAP_PLAYER | SUNWARD_CAP_WORLD | SUNWARD_CAP_SCRIPT_VM | SUNWARD_CAP_GAME_EVENTS)) == 0);
     check(host.query_api(reinterpret_cast<void*>(uintptr_t{1}), SUNWARD_SERVICES_API_NAME,
         1, 0, &out.table, sizeof(out.table)) == SUNWARD_NOT_READY);
 }

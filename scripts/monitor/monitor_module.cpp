@@ -56,6 +56,7 @@ int32_t initialize(const SunwardScriptHostV1* host,
         if (!applied)
             log_message(host, L"Performance monitor display settings are unavailable in this host/runtime; legacy control is active");
         sdk_host.log_game_identity(L"Performance monitor");
+    sdk_host.log_game_integration(L"Performance monitor");
         log_message(host, L"Performance monitor enabled by ASI");
         return SUNWARD_OK;
     } catch (...) {
