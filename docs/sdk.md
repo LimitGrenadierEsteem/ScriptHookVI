@@ -487,3 +487,56 @@ Game::version() and Game::integration() reuse the verified title/report
 interfaces. game_features and evidence_text distinguish observed callbacks,
 installed guarded adapters, resolved imports and present export symbols;
 none grants access to private gameplay methods or object memory.
+
+## Developer quick reference (0.4.14)
+
+Include <sunward/sdk/sdk.h> and link Sunward::SDK. Game::frame() returns
+Result<SunwardFrameContextV1>: test its explicit bool conversion before
+using value, and inspect code on failure. Output-parameter overloads remain.
+
+    auto frame = sunward::sdk::Game(host).frame();
+    if (frame) {
+        sunward::sdk::FrameInput input(frame.value);
+        if (input.fresh(100)) {
+            auto a = input.key(0x41);
+            auto pad_a = input.buttons(0, SUNWARD_PAD_A);
+        }
+    }
+
+FrameInput owns the copied sample. fresh() compares the age at capture
+with a caller-supplied threshold; it is not device latency or a wall-clock
+freshness guarantee after storing the result. InputState::held means the
+adapter sample contains a matching held record or all requested button
+bits. not_reported means absent from the sample, not proof of a physical
+release. unknown covers missing, invalid or possibly truncated data. The
+producer caps keyboard records at 64 and compacts controller samples;
+pad indexes are not persistent identities. pad()/key_record() return
+optional copies and never read unused records. No synthetic input or
+private game action mapping is provided.
+
+### Member callbacks without manual context casts
+
+    void on_frame(const SunwardRuntimeEventV1& event);
+    int32_t info(std::wstring_view args, sunward::sdk::CommandReply& reply);
+    void startup();
+
+    // During plugin Init:
+    sunward::sdk::Events(host).subscribe<&MyPlugin::on_frame>(
+        SUNWARD_EVENT_FRAME_END, *this);
+    sunward::sdk::Console(host).register_command<&MyPlugin::info>(
+        L"my.info", L"Show information", *this);
+    host.enqueue<&MyPlugin::startup>(*this);
+
+The examples/sdk_plugin.cpp shows the complete buildable implementation,
+including optional capability checks for older hosts. CommandReply::set()
+copies a single bounded string, rejects truncation and embedded NUL, and
+returns a Sunward status. Return that status to the console. Arguments and
+reply are borrowed only during the callback; the plugin object must live
+until deregistration/cancellation. The host still controls thread and
+callback scope. Exceptions from member callbacks reach the existing host
+fault policy. No ABI or runtime version bump is required.
+
+Host::extension(capability,name,major,minimum_minor,table,&Table::callback...)
+centralizes negotiation for C++ extension authors and clears failed output.
+Raw Host::query_api and existing ABI-1 calls remain supported. All native
+modules must be trusted; these checks are not a memory-safety sandbox.

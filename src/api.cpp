@@ -360,11 +360,7 @@ void begin_frame_context(uint64_t frame,double dt){
     frame_context.captured_monotonic_ms=GetTickCount64();frame_context.delta_seconds=dt;
     fill_input_health_locked(frame_context.input_health,frame_context.captured_monotonic_ms);
     if(frame_context.input_health.flags&SUNWARD_INPUT_HEALTH_AVAILABLE){
-        frame_context.input=latest_input;
-        frame_context.input.available=1;
-        // Never expose unused or stale data beyond the producer's declared count.
-        for(uint32_t i=frame_context.input.connected_pads;i<4;++i)frame_context.input.pads[i]={};
-        for(uint32_t i=frame_context.input.key_count;i<64;++i)frame_context.input.keys[i]={};
+        frame_context.input=latest_input; // normalized at publication
         if(source_samples!=previous_frame_sample)frame_context.flags|=SUNWARD_FRAME_NEW_INPUT_SAMPLE;
     }else{
         frame_context.input.size=sizeof(frame_context.input);
@@ -472,6 +468,13 @@ int32_t publish_input_snapshot(const SunwardInputSnapshotV1* snapshot) {
         // Future publishers may append fields. The V1 reader receives only this
         // known prefix, so its reported size must describe the bytes we copy.
         latest_input.size = sizeof(latest_input);
+        latest_input.available=latest_input.available?1u:0u;
+        latest_input.reserved=0;
+        if(!latest_input.available){
+            latest_input.connected_pads=0;latest_input.key_count=0;latest_input.timestamp_us=0;
+        }
+        for(uint32_t i=latest_input.connected_pads;i<4;++i)latest_input.pads[i]={};
+        for(uint32_t i=latest_input.key_count;i<64;++i)latest_input.keys[i]={};
         if(owner.load(std::memory_order_acquire)){
             ++input_publications;
             last_input_ms=GetTickCount64();

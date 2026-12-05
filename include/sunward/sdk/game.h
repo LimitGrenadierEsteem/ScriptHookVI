@@ -1,6 +1,8 @@
 #pragma once
 #include <sunward/sdk/host.h>
 #include <sunward_extensions.h>
+#include <sunward/sdk/result.h>
+#include <sunward/sdk/input.h>
 namespace sunward::sdk {
 enum class EvidenceKind { callback, snapshot, adapter, binding, export_symbol };
 struct FeatureDescriptor { uint64_t bit; const wchar_t* name; EvidenceKind kind; };
@@ -61,10 +63,9 @@ public:
         if(ready!=SUNWARD_OK)return ready;
         if(!host_.supports(SUNWARD_CAP_FRAME_CONTEXT))return SUNWARD_UNSUPPORTED;
         SunwardFrameApiV1 table{};
-        const auto result=host_.query_api(SUNWARD_FRAME_API_NAME,1,0,table);
+        const auto result=host_.extension(SUNWARD_CAP_FRAME_CONTEXT,SUNWARD_FRAME_API_NAME,
+            1,0,table,&SunwardFrameApiV1::get_frame);
         if(result!=SUNWARD_OK)return result;
-        if(table.header.size<sizeof(table)||table.header.major!=1||!table.get_frame)
-            return SUNWARD_UNSUPPORTED;
         try{
             const auto code=table.get_frame(host_.module_context(),&out,sizeof(out));
             if(code!=SUNWARD_OK){out={};return code;}
@@ -77,6 +78,18 @@ public:
             }
             return SUNWARD_OK;
         }catch(...){out={};return SUNWARD_INTERNAL_ERROR;}
+    }
+    Result<SunwardTitleVersionV1> version() const noexcept {
+        Result<SunwardTitleVersionV1> r;r.code=version(r.value);return r;
+    }
+    Result<SunwardGameIntegrationV1> integration() const noexcept {
+        Result<SunwardGameIntegrationV1> r;r.code=integration(r.value);return r;
+    }
+    Result<SunwardInputHealthV1> input_health() const noexcept {
+        Result<SunwardInputHealthV1> r;r.code=input_health(r.value);return r;
+    }
+    Result<SunwardFrameContextV1> frame() const noexcept {
+        Result<SunwardFrameContextV1> r;r.code=frame(r.value);return r;
     }
 private:
     Host host_;

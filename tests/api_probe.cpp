@@ -37,6 +37,9 @@ int wmain(int argc, wchar_t** argv) {
     input.key_count = 1;
     input.pads[0].buttons = 0x55;
     input.keys[0].virtual_key = 0x41;
+    input.pads[1].buttons = 0xffff;
+    input.keys[1].virtual_key = 0x42;
+    input.reserved = 123;
     CHECK(SunwardHookPublishInput(&input) == SUNWARD_OK);
     CHECK(input.size == sizeof(published)); // Publisher-owned data is untouched.
     auto invalid=input;

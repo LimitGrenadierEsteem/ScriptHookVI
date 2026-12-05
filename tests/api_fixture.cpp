@@ -85,7 +85,8 @@ extern "C" __declspec(dllexport) void __cdecl SunwardScriptTick(double) {
     if (host_api->get_input_snapshot(host_api->module_context, &input, sizeof(input)) != SUNWARD_OK
         || input.size != sizeof(input) || input.version != 1 || snapshot.guard != guard_value
         || input.available != 1 || input.connected_pads != 1 || input.key_count != 1
-        || input.pads[0].buttons != 0x55 || input.keys[0].virtual_key != 0x41)
+        || input.pads[0].buttons != 0x55 || input.keys[0].virtual_key != 0x41
+        || input.pads[1].buttons != 0 || input.keys[1].virtual_key != 0 || input.reserved != 0)
         throw std::runtime_error("input snapshot contract failed");
 }
 extern "C" __declspec(dllexport) void __cdecl SunwardScriptShutdown() {

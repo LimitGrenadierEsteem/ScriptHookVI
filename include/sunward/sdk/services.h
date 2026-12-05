@@ -73,15 +73,8 @@ public:
 private:
     Host host_;
     int32_t query(SunwardServicesApiV1& table) const noexcept {
-        const auto ready = host_.status();
-        if (ready != SUNWARD_OK) return ready;
-        if (!host_.supports(SUNWARD_CAP_SERVICES_V2)) return SUNWARD_UNSUPPORTED;
-        const auto result = host_.query_api(SUNWARD_SERVICES_API_NAME, 1, 0, table);
-        if (result != SUNWARD_OK) return result;
-        if (table.header.size < sizeof(table) || table.header.major != 1
-            || !table.register_service || !table.call_service)
-            return SUNWARD_UNSUPPORTED;
-        return SUNWARD_OK;
+        return host_.extension(SUNWARD_CAP_SERVICES_V2,SUNWARD_SERVICES_API_NAME,1,0,table,
+            &SunwardServicesApiV1::register_service,&SunwardServicesApiV1::call_service);
     }
 
     template<class Request, class Response,

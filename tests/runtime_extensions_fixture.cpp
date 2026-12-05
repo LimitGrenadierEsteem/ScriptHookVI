@@ -5,9 +5,10 @@ namespace {
 using namespace sunward::sdk;
 struct Fixture {
     Host host;
-    static void __cdecl event(void* ctx,const SunwardRuntimeEventV1* e){
-        auto& self=*static_cast<Fixture*>(ctx);
-        if(!e||e->size!=sizeof(*e)||e->version!=1)throw std::runtime_error("event ABI");
+    void event(const SunwardRuntimeEventV1& observed){
+        auto& self=*this;
+        const auto* e=&observed;
+        if(e->size!=sizeof(*e)||e->version!=1)throw std::runtime_error("event ABI");
         bool owner=false;
         if(self.host.is_game_thread(owner)!=SUNWARD_OK||!owner)throw std::runtime_error("thread");
         const Game game(self.host);
@@ -23,6 +24,10 @@ struct Fixture {
                 if(frame.input.connected_pads!=1||frame.input.pads[0].buttons!=SUNWARD_PAD_A
                     ||frame.input.pads[1].buttons!=0||frame.input.keys[1].virtual_key!=0)
                     throw std::runtime_error("bounded frame copy");
+                const FrameInput input(frame);
+                if(!input.available()||input.buttons(0,SUNWARD_PAD_A)!=InputState::held
+                    ||input.buttons(1,SUNWARD_PAD_B)!=InputState::unknown||input.pad(1))
+                    throw std::runtime_error("SDK input view");
             }
         }
         switch(e->kind){
@@ -38,25 +43,23 @@ struct Fixture {
         default:throw std::runtime_error("event kind");
         }
     }
-    static int32_t __cdecl echo(void* ctx,const wchar_t* args,wchar_t* reply,uint32_t cap){
-        auto& self=*static_cast<Fixture*>(ctx);
+    int32_t echo(std::wstring_view args,CommandReply& reply){
         bool owner=false;
-        if(self.host.is_game_thread(owner)!=SUNWARD_OK||!owner)return SUNWARD_WRONG_THREAD;
-        if(wcscpy_s(reply,cap,args)!=0)return SUNWARD_INVALID_ARGUMENT;
-        return SUNWARD_OK;
+        if(host.is_game_thread(owner)!=SUNWARD_OK||!owner)return SUNWARD_WRONG_THREAD;
+        return reply.set(args);
     }
-    static int32_t __cdecl fail(void*,const wchar_t*,wchar_t*,uint32_t){throw 1;}
+    int32_t fail(std::wstring_view,CommandReply&){throw 1;}
     int32_t init(Host api){
         host=api;Events events(host);Console console(host);
         SunwardFrameContextV1 initial{};
         if(Game(host).frame(initial)!=SUNWARD_NOT_READY)return SUNWARD_INTERNAL_ERROR;
-        if(events.subscribe(SUNWARD_RUNTIME_EVENT_MASK,event,this)!=SUNWARD_OK)return SUNWARD_INTERNAL_ERROR;
-        if(events.subscribe(SUNWARD_RUNTIME_EVENT_MASK,event,this)!=SUNWARD_BUSY)return SUNWARD_INTERNAL_ERROR;
-        if(events.subscribe(64,event,this)!=SUNWARD_INVALID_ARGUMENT)return SUNWARD_INTERNAL_ERROR;
-        if(console.register_command(L"help",L"invalid",echo,this)!=SUNWARD_INVALID_ARGUMENT)return SUNWARD_INTERNAL_ERROR;
-        if(console.register_command(L"fixture.echo",L"Echo a line",echo,this)!=SUNWARD_OK)return SUNWARD_INTERNAL_ERROR;
-        if(console.register_command(L"FIXTURE.ECHO",L"duplicate",echo,this)!=SUNWARD_BUSY)return SUNWARD_INTERNAL_ERROR;
-        return console.register_command(L"fixture.fail",L"Fixture fault",fail,this);
+        if(events.subscribe<&Fixture::event>(SUNWARD_RUNTIME_EVENT_MASK,*this)!=SUNWARD_OK)return SUNWARD_INTERNAL_ERROR;
+        if(events.subscribe<&Fixture::event>(SUNWARD_RUNTIME_EVENT_MASK,*this)!=SUNWARD_BUSY)return SUNWARD_INTERNAL_ERROR;
+        if(events.subscribe<&Fixture::event>(64,*this)!=SUNWARD_INVALID_ARGUMENT)return SUNWARD_INTERNAL_ERROR;
+        if(console.register_command<&Fixture::echo>(L"help",L"invalid",*this)!=SUNWARD_INVALID_ARGUMENT)return SUNWARD_INTERNAL_ERROR;
+        if(console.register_command<&Fixture::echo>(L"fixture.echo",L"Echo a line",*this)!=SUNWARD_OK)return SUNWARD_INTERNAL_ERROR;
+        if(console.register_command<&Fixture::echo>(L"FIXTURE.ECHO",L"duplicate",*this)!=SUNWARD_BUSY)return SUNWARD_INTERNAL_ERROR;
+        return console.register_command<&Fixture::fail>(L"fixture.fail",L"Fixture fault",*this);
     }
     void shutdown(Host){host=Host{};}
 };

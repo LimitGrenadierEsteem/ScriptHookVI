@@ -1,4 +1,4 @@
-; Script Hook VI 0.4.13 configuration.
+; Script Hook VI 0.4.14 configuration.
 ; A commented ScriptHookVI.ini is created beside the DLL on successful startup.
 ; The usual location is <game>/extra/ScriptHookVI.ini. Edit it and restart the game.
 ; Existing files and user comments are preserved. Missing/invalid keys use defaults.

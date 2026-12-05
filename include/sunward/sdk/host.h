@@ -281,6 +281,12 @@ public:
             ? invoke([&] { return function(host_->module_context, task, context, priority); }) : ready;
     }
 
+    // The instance must outlive queued work; the host cancels it on unload.
+    template<auto Method,class T>
+    int32_t enqueue(T& instance,uint32_t priority=0) const noexcept {
+        return enqueue_task(&member_task<Method,T>,&instance,priority);
+    }
+
     int32_t register_service(const wchar_t* name, uint32_t version,
         SunwardServiceFn service, void* context = nullptr) const noexcept {
         SunwardRegisterServiceFn function = nullptr;
@@ -304,12 +310,23 @@ public:
     }
 
     int32_t input_snapshot(SunwardInputSnapshotV1& output) const noexcept {
+        output={};
         SunwardGetInputSnapshotFn function = nullptr;
         const auto ready = callback(&SunwardScriptHostV1::get_input_snapshot,
             offsetof(SunwardScriptHostV1, get_input_snapshot) + sizeof(function),
             SUNWARD_CAP_INPUT, function);
-        return ready == SUNWARD_OK
-            ? invoke([&] { return function(host_->module_context, &output, sizeof(output)); }) : ready;
+        if(ready!=SUNWARD_OK)return ready;
+        const auto result=invoke([&]{return function(host_->module_context,&output,sizeof(output));});
+        if(result!=SUNWARD_OK){output={};return result;}
+        if(output.size<sizeof(output)||output.version!=1||!output.available
+            ||output.connected_pads>4||output.key_count>64){
+            output={};return SUNWARD_UNSUPPORTED;
+        }
+        // Normalize even older producer tables so unused records never leak.
+        output.size=sizeof(output);output.available=1;output.reserved=0;
+        for(uint32_t i=output.connected_pads;i<4;++i)output.pads[i]={};
+        for(uint32_t i=output.key_count;i<64;++i)output.keys[i]={};
+        return SUNWARD_OK;
     }
 
     int32_t query_api(const wchar_t* name, uint32_t major, uint32_t minimum_minor,
@@ -335,7 +352,33 @@ public:
             static_cast<uint32_t>(sizeof(output)));
     }
 
+    // Checked extension negotiation. Clears the entire output on any error.
+    // The returned table borrows the same lifetime and callback restrictions.
+    template<class Table, class... Members>
+    int32_t extension(uint64_t capability,const wchar_t* name,uint32_t major,
+        uint32_t minimum_minor,Table& output,Members... required) const noexcept {
+        static_assert(std::is_standard_layout_v<Table> && std::is_trivially_copyable_v<Table>,
+            "An extension must be a plain ABI table");
+        static_assert(offsetof(Table,header)==0,"Expected a leading extension header");
+        static_assert(sizeof...(Members)>0,"Specify the required callback members");
+        output={};
+        const auto ready=status();
+        if(ready!=SUNWARD_OK)return ready;
+        if(!supports(capability))return SUNWARD_UNSUPPORTED;
+        const auto result=query_api(name,major,minimum_minor,output);
+        if(result!=SUNWARD_OK){output={};return result;}
+        if(output.header.size<sizeof(output)||output.header.major!=major
+            ||output.header.minor<minimum_minor||!((output.*required)&&...)){
+            output={};return SUNWARD_UNSUPPORTED;
+        }
+        return SUNWARD_OK;
+    }
+
 private:
+    template<auto Method,class T>
+    static void __cdecl member_task(void* context) {
+        (static_cast<T*>(context)->*Method)();
+    }
     const SunwardScriptHostV1* host_ = nullptr;
 
     bool contains(std::size_t end) const noexcept {

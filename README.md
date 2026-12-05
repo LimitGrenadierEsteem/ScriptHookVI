@@ -1,6 +1,6 @@
-# Script Hook VI 0.4.13 (ABI 1)
+# Script Hook VI 0.4.14 (ABI 1)
 
-> **Version 0.4.13.** Windows x64 Release build: all 27 CTest checks passed, including frame context, sampled input, and runtime event ordering. An independent ASI built with the installed Sunward SDK package passed isolated lifecycle and configuration-preservation checks. The host and monitor were updated. The preceding 0.4.12 game session confirmed the ORIGIN callback, GameInput publication and running title identity; a fresh 0.4.13 game-session check is pending. Private gameplay interfaces remain unverified. The separate runtime and game are not distributed here.
+> **Version 0.4.14.** Windows x64 Release build: 29 CTest checks passed, including a separate keyboard recheck. The runtime events test passed ten consecutive runs. The installed SDK package independently built and loaded an example ASI. The host and monitor were updated; a fresh 0.4.14 game-session check is pending. Private gameplay interfaces remain unverified. The separate runtime and game are not distributed here.
 
 This independent checkout contains the ScriptHook host, SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
@@ -44,7 +44,7 @@ The ABI remains **1**; old ASIs remain compatible. The new
 using caller-supplied monotonic milliseconds. Plugins own their overlay window
 and renderer. No global keyboard hooks are installed by these controls.
 
-Quick setup: `find_package(SunwardSDK 0.4.5 CONFIG REQUIRED)` and
+Quick setup: `find_package(SunwardSDK 0.4.14 CONFIG REQUIRED)` and
 `target_link_libraries(MyASI PRIVATE Sunward::SDK)`. Export
 `SunwardScriptAbi`, `SunwardScriptInit` and `SunwardScriptShutdown`. In Init
 construct a checked `sunward::sdk::Host`, read settings using
@@ -611,3 +611,16 @@ cadence from new source samples. The input console command reports only
 aggregate counts and observed ages. The api command distinguishes observed
 callbacks, installed adapters, bound imports, and present exports. Native
 Entity, Player, World, Script VM and game events are still NOT_READY.
+
+### Script Hook VI 0.4.14 - simpler game-aware plugins
+
+Sunward SDK now offers value results for Game::frame(), Game::version(),
+Game::integration() and Game::input_health(), an owning FrameInput view,
+and checked member-function adapters for Events, Console and deferred tasks.
+A single Host::extension() implementation validates capability, table size,
+major/minor version and callback fields. The C ABI and manual exports remain
+unchanged. The standalone SDK example registers example.status and observes
+the first Hook frame without an empty Tick callback. Input helpers report
+copied GameInput observations, never inferred gameplay actions or physical
+device identities. Full key lists can be truncated; absence is then UNKNOWN.
+Private gameplay interfaces remain unavailable.

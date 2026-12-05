@@ -12,3 +12,6 @@
 #include <sunward/sdk/console.h>
 
 #include <sunward/sdk/game.h>
+
+#include <sunward/sdk/result.h>
+#include <sunward/sdk/input.h>

@@ -127,7 +127,7 @@ void tests(const fs::path& fixture_executable, const fs::path& fixture_plugin) {
     assert_contains(log, "ExecutableFileVersion: 3.6.1.42");
     assert_contains(log, "ProductVersion: 3.6.1.42");
     assert_contains(log, "selected executable PE VERSIONINFO");
-    assert_contains(log, "Hook: 0.4.13");
+    assert_contains(log, "Hook: 0.4.14");
     assert_contains(log, "Guest build BLAKE3: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     assert_contains(log, "Imports=587/587 (HLE=93, Host=456, Title=38, Missing=0)");
     assert_contains(log, "Game/runtime API binding and adapter evidence:");
@@ -137,7 +137,7 @@ void tests(const fs::path& fixture_executable, const fs::path& fixture_plugin) {
     assert_contains(log, "Architecture: x64");
     assert_contains(log, "PID: ");
     assert_contains(log, "initialization OK");
-    assert_contains(log, "Script Hook VI 0.4.13 loaded");
+    assert_contains(log, "Script Hook VI 0.4.14 loaded");
     assert_contains(log, "Executable version compatibility: REJECTED");
     assert_contains(log, "Guest build compatibility: MATCH");
     assert_contains(log, "Script Hook VI SDK lifecycle example initialized");
