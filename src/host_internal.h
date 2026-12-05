@@ -72,7 +72,11 @@ extern std::atomic<uint32_t> count, discovered, rejected, tick_active, quarantin
 extern Counter ticks, callbacks, callback_errors, tick_total_us, tick_max_us;
 extern Counter tasks_queued, tasks_executed, task_errors, services_called;
 extern Counter session_started_ms, completed_ticks, last_tick_ms;
-void input_health(SunwardHookStatsV3& stats);
+void input_health(SunwardHookStatsV3& stats, SunwardInputHealthV1* detail=nullptr);
+void begin_frame_context(uint64_t frame,double dt);
+void end_frame_context() noexcept;
+void clear_frame_context() noexcept;
+const SunwardFrameContextV1& current_frame_context() noexcept;
 extern thread_local Module* current_module;
 struct CallbackScope {
     Module* previous;

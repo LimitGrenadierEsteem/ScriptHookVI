@@ -13,6 +13,7 @@ extern "C" {
 #define SUNWARD_GAME_EVENTS_API_NAME L"sunward.game_events"
 #define SUNWARD_RUNTIME_EVENTS_API_NAME L"sunward.runtime_events"
 #define SUNWARD_CONSOLE_API_NAME L"sunward.console"
+#define SUNWARD_FRAME_API_NAME L"sunward.frame"
 #define SUNWARD_RUNTIME_SUBSCRIPTION_LIMIT 64u
 #define SUNWARD_CONSOLE_COMMAND_LIMIT 64u
 #define SUNWARD_CONSOLE_ARGUMENT_CAPACITY 513u
@@ -55,9 +56,12 @@ enum SunwardRuntimeEventKind {
     SUNWARD_EVENT_SESSION_STARTED = 1u,
     SUNWARD_EVENT_FRAME_BEGIN = 2u,
     SUNWARD_EVENT_INPUT_CHANGED = 4u,
-    SUNWARD_EVENT_SESSION_STOPPING = 8u
+    SUNWARD_EVENT_SESSION_STOPPING = 8u,
+    SUNWARD_EVENT_INPUT_SAMPLE = 16u,
+    SUNWARD_EVENT_FRAME_END = 32u
 };
-#define SUNWARD_RUNTIME_EVENT_MASK 15u
+#define SUNWARD_RUNTIME_EVENT_MASK_V1 15u
+#define SUNWARD_RUNTIME_EVENT_MASK 63u
 enum SunwardRuntimeInputState {
     SUNWARD_INPUT_NOT_OBSERVED = 0u,
     SUNWARD_INPUT_UNAVAILABLE = 1u,
@@ -76,6 +80,30 @@ typedef struct SunwardRuntimeEventsApiV1 {
     SunwardApiHeaderV1 header;
     SunwardSubscribeRuntimeEventsFn subscribe;
 } SunwardRuntimeEventsApiV1;
+
+// Query sunward.frame, 1.0, inside a Hook callback. All fields are owned
+// copies captured once at Tick start. BEGIN precedes tasks/Tick, END follows
+// ordinary plugin Tick callbacks. Nothing here is an entity/world pointer.
+enum SunwardFramePhase {
+    SUNWARD_FRAME_BEGIN = 1u,
+    SUNWARD_FRAME_END = 2u
+};
+enum SunwardFrameFlag {
+    SUNWARD_FRAME_NEW_INPUT_SAMPLE = 1u
+};
+typedef struct SunwardFrameContextV1 {
+    uint32_t size, version, phase, flags;
+    uint64_t frame, captured_monotonic_ms;
+    double delta_seconds;
+    SunwardInputHealthV1 input_health;
+    SunwardInputSnapshotV1 input;
+} SunwardFrameContextV1;
+typedef int32_t (__cdecl *SunwardGetFrameContextFn)(void* module_context,
+    SunwardFrameContextV1*, uint32_t);
+typedef struct SunwardFrameApiV1 {
+    SunwardApiHeaderV1 header;
+    SunwardGetFrameContextFn get_frame;
+} SunwardFrameApiV1;
 
 // Register namespaced commands in Init. The callback runs on the owner
 // thread on a later Tick, never on the UI worker. The reply is a bounded,

@@ -7,6 +7,7 @@
 #include "console/console.h"
 #include "sunward/sdk/configuration.h"
 #include "sunward/sdk/host.h"
+#include "sunward/sdk/game.h"
 #include <algorithm>
 #include <cstring>
 #include <cwchar>
@@ -89,6 +90,7 @@ void log_host_capabilities() noexcept {
         {SUNWARD_CAP_TITLE_VERSION,L"running title version query"},
         {SUNWARD_CAP_MODULE_DIAGNOSTICS,L"published module diagnostics"},
         {SUNWARD_CAP_RUNTIME_EVENTS,L"observed runtime events"},
+        {SUNWARD_CAP_FRAME_CONTEXT,L"game frame context and sampled input"},
         {SUNWARD_CAP_CONSOLE_COMMANDS,L"built-in console command registry"},
         {SUNWARD_CAP_GAME_INTEGRATION,L"guest API integration report"}
     };
@@ -127,30 +129,8 @@ void log_game_integration(const SunwardGameIntegrationV1& info) noexcept {
         }
         if(info.export_flags&SUNWARD_GAME_EXPORT_PC_ALLOCATION_HOOKS)
             sunward::log::message(L"Guest export present: __PcAllocationHooks__ (not a callable gameplay API)");
-        struct Feature{uint64_t bit;const wchar_t* name;};
-        static constexpr Feature features[]={
-            {SUNWARD_GAME_FEATURE_ORIGIN_FRAME_CALLBACK,L"ORIGIN frame callback"},
-            {SUNWARD_GAME_FEATURE_INPUT_SNAPSHOT,L"input snapshot"},
-            {SUNWARD_GAME_FEATURE_SCALEFORM_UI,L"Scaleform UI"},
-            {SUNWARD_GAME_FEATURE_NATIVE_INPUT,L"native input"},
-            {SUNWARD_GAME_FEATURE_PROMPTS,L"prompt adapter"},
-            {SUNWARD_GAME_FEATURE_NATIVE_FRONTEND,L"native frontend probe"},
-            {SUNWARD_GAME_FEATURE_PC_MEMORY,L"pcvm memory API"},
-            {SUNWARD_GAME_FEATURE_PC_GRAPHICS,L"pcgfx D3D12 API"},
-            {SUNWARD_GAME_FEATURE_PC_DSP,L"pcds DSP API"},
-            {SUNWARD_GAME_FEATURE_PC_STORAGE,L"pcio storage API"},
-            {SUNWARD_GAME_FEATURE_PC_OPUS,L"pcop Opus API"},
-            {SUNWARD_GAME_FEATURE_PC_AUDIO,L"pcau audio API"},
-            {SUNWARD_GAME_FEATURE_PC_TEXTURE,L"pctex texture API"},
-            {SUNWARD_GAME_FEATURE_PC_BVH,L"PcBvhBuilder API"},
-            {SUNWARD_GAME_FEATURE_PC_FIDELITYFX,L"PcFidelityFX API"},
-            {SUNWARD_GAME_FEATURE_PC_VIDEO,L"BinkPcBridge API"},
-            {SUNWARD_GAME_FEATURE_HTTP,L"libHttpClient API"},
-            {SUNWARD_GAME_FEATURE_GAMEINPUT,L"GameInput API"},
-            {SUNWARD_GAME_FEATURE_PC_ALLOCATION_HOOKS,L"__PcAllocationHooks__ export"}
-        };
         std::wstring connected;
-        for(const auto& feature:features)if(info.features&feature.bit){
+        for(const auto& feature:sunward::sdk::game_features)if(info.features&feature.bit){
             if(!connected.empty())connected+=L", ";
             connected+=feature.name;
         }
@@ -256,7 +236,7 @@ std::atomic<SunwardMonitorConfigureFn> monitor_configure{nullptr};
 SunwardScriptHostV1 api{
     sizeof(SunwardScriptHostV1), SUNWARD_SCRIPT_ABI, log::message, nullptr,
     SunwardHookGetStats, nullptr,
-    SUNWARD_CAP_GAME_THREAD | SUNWARD_CAP_TASK_QUEUE | SUNWARD_CAP_SERVICES | SUNWARD_CAP_MODULE_PROFILER | SUNWARD_CAP_INPUT | SUNWARD_CAP_EXTENSIONS | SUNWARD_CAP_SERVICES_V2 | SUNWARD_CAP_GAME_IDENTITY | SUNWARD_CAP_GAME_INTEGRATION | SUNWARD_CAP_TITLE_VERSION | SUNWARD_CAP_MODULE_DIAGNOSTICS | SUNWARD_CAP_RUNTIME_EVENTS | SUNWARD_CAP_CONSOLE_COMMANDS,
+    SUNWARD_CAP_GAME_THREAD | SUNWARD_CAP_TASK_QUEUE | SUNWARD_CAP_SERVICES | SUNWARD_CAP_MODULE_PROFILER | SUNWARD_CAP_INPUT | SUNWARD_CAP_EXTENSIONS | SUNWARD_CAP_SERVICES_V2 | SUNWARD_CAP_GAME_IDENTITY | SUNWARD_CAP_GAME_INTEGRATION | SUNWARD_CAP_TITLE_VERSION | SUNWARD_CAP_MODULE_DIAGNOSTICS | SUNWARD_CAP_RUNTIME_EVENTS | SUNWARD_CAP_CONSOLE_COMMANDS | SUNWARD_CAP_FRAME_CONTEXT,
     is_game_thread, enqueue_task, register_service, call_service, get_input_snapshot, query_api, SunwardHookGetGameIdentity, SunwardHookGetGameIntegration, SunwardHookGetTitleVersion, SunwardHookGetModuleDiagnostics
 };
 }
@@ -320,6 +300,13 @@ extern "C" int32_t __cdecl SunwardHookGetStats(SunwardHookStatsV1* out,uint32_t 
         v2->services_called = services_called.load();
         v2->v1.size = sizeof(SunwardHookStatsV2);
     }
+    SunwardInputHealthV1* detail=nullptr;
+    if(out_size>=sizeof(SunwardHookStatsV4)){
+        auto* v4=reinterpret_cast<SunwardHookStatsV4*>(out);
+        detail=&v4->input;*detail={};
+        detail->size=sizeof(*detail);detail->version=1;
+        detail->publication_age_ms=detail->source_observed_age_ms=SUNWARD_SESSION_AGE_UNKNOWN;
+    }
     if(out_size>=sizeof(SunwardHookStatsV3)){
         auto* v3=reinterpret_cast<SunwardHookStatsV3*>(out);
         v3->session_flags=0;v3->reserved=0;
@@ -337,9 +324,9 @@ extern "C" int32_t __cdecl SunwardHookGetStats(SunwardHookStatsV1* out,uint32_t 
                 v3->session_flags|=SUNWARD_SESSION_FRAME_OBSERVED;
                 v3->last_tick_age_ms=now>=last?now-last:0;
             }
-            input_health(*v3);
+            input_health(*v3,detail);
         }
-        v3->v2.v1.size=sizeof(SunwardHookStatsV3);
+        v3->v2.v1.size=detail?sizeof(SunwardHookStatsV4):sizeof(SunwardHookStatsV3);
     }
     return SUNWARD_OK;
 }

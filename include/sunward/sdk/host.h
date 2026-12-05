@@ -241,6 +241,17 @@ public:
         return SUNWARD_OK;
     }
 
+    int32_t get_stats(SunwardHookStatsV4& output) const noexcept {
+        output={};
+        const auto result=stats(&output.v3.v2.v1,sizeof(output));
+        if(result!=SUNWARD_OK){output={};return result;}
+        if(output.v3.v2.v1.size<sizeof(output)||output.v3.v2.v1.abi!=SUNWARD_SCRIPT_ABI
+            ||output.input.size<sizeof(output.input)||output.input.version!=1){
+            output={};return SUNWARD_UNSUPPORTED;
+        }
+        return SUNWARD_OK;
+    }
+
     // The underlying callback returns a bool (0/1), rather than a status.
     // This overload returns status separately and clears the result on failure.
     int32_t is_game_thread(bool& result) const noexcept {

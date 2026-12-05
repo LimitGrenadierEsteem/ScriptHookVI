@@ -136,11 +136,20 @@ void frame(uint64_t index,double dt) noexcept{
     try{
         auto& s=state();
         if(s.subscriptions.empty())return;
-        const auto previous=s.input;s.input=read_input_state();
+        const auto& context=current_frame_context();
+        const auto previous=s.input;
+        s.input=!(context.input_health.flags&SUNWARD_INPUT_HEALTH_PUBLISHED)?
+            SUNWARD_INPUT_NOT_OBSERVED:(context.input_health.flags&SUNWARD_INPUT_HEALTH_AVAILABLE)?
+            SUNWARD_INPUT_AVAILABLE:SUNWARD_INPUT_UNAVAILABLE;
         if(!s.started){s.started=true;emit(SUNWARD_EVENT_SESSION_STARTED,index,0);}
         if(s.input!=previous)emit(SUNWARD_EVENT_INPUT_CHANGED,index,0);
+        if(context.flags&SUNWARD_FRAME_NEW_INPUT_SAMPLE)emit(SUNWARD_EVENT_INPUT_SAMPLE,index,0);
         emit(SUNWARD_EVENT_FRAME_BEGIN,index,dt);
     }catch(...){}
+}
+void frame_end(uint64_t index,double dt) noexcept{
+    try{if(!state().subscriptions.empty())emit(SUNWARD_EVENT_FRAME_END,index,dt);}
+    catch(...){}
 }
 void stopping() noexcept{
     try{

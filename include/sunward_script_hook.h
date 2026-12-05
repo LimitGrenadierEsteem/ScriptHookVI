@@ -15,8 +15,8 @@ enum SunwardStatus {
     SUNWARD_BUSY = 3, SUNWARD_IO_ERROR = 4, SUNWARD_NOT_READY = 5,
     SUNWARD_INTERNAL_ERROR = 6, SUNWARD_UNSUPPORTED = 7
 };
-#define SUNWARD_HOOK_VERSION 0x00040C00u
-#define SUNWARD_HOOK_VERSION_TEXT L"0.4.12"
+#define SUNWARD_HOOK_VERSION 0x00040D00u
+#define SUNWARD_HOOK_VERSION_TEXT L"0.4.13"
 #define SUNWARD_MODULE_NAME_CAPACITY 260u
 #define SUNWARD_TASK_QUEUE_CAPACITY 256u
 #define SUNWARD_TASKS_PER_FRAME 32u
@@ -33,6 +33,7 @@ enum SunwardCapability {
     SUNWARD_CAP_MODULE_DIAGNOSTICS = 1ull << 9,
     SUNWARD_CAP_RUNTIME_EVENTS = 1ull << 10,
     SUNWARD_CAP_CONSOLE_COMMANDS = 1ull << 11,
+    SUNWARD_CAP_FRAME_CONTEXT = 1ull << 12,
     SUNWARD_CAP_ENTITY = 1ull << 16,
     SUNWARD_CAP_PLAYER = 1ull << 17,
     SUNWARD_CAP_WORLD = 1ull << 18,
@@ -111,6 +112,25 @@ typedef struct SunwardHookStatsV3 {
     uint64_t session_uptime_ms, completed_ticks, input_publications;
     uint64_t last_tick_age_ms, last_input_age_ms;
 } SunwardHookStatsV3;
+// Aggregate input health: no key/button contents or device identifiers.
+enum SunwardInputHealthFlag {
+    SUNWARD_INPUT_HEALTH_PUBLISHED = 1u,
+    SUNWARD_INPUT_HEALTH_AVAILABLE = 2u,
+    SUNWARD_INPUT_HEALTH_SOURCE_OBSERVED = 4u
+};
+typedef struct SunwardInputHealthV1 {
+    uint32_t size, version, flags, connected_pads;
+    uint32_t key_count, reserved;
+    uint64_t publications, source_samples, source_timestamp_us;
+    uint64_t publication_age_ms, source_observed_age_ms;
+} SunwardInputHealthV1;
+// V4 extends V3 without changing its layout or the existing export.
+// source_observed_age_ms is time since Hook first saw the latest producer
+// timestamp, NOT device latency or a comparison between different clocks.
+typedef struct SunwardHookStatsV4 {
+    SunwardHookStatsV3 v3;
+    SunwardInputHealthV1 input;
+} SunwardHookStatsV4;
 typedef struct SunwardModuleInfoV1 {
     uint32_t size, state, win32_error;
     int32_t init_status;

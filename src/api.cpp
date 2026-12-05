@@ -15,6 +15,29 @@ namespace {
 std::mutex input_mutex;
 SunwardInputSnapshotV1 latest_input{};
 uint64_t input_publications=0, last_input_ms=0;
+uint64_t source_samples=0, source_observed_ms=0;
+bool source_available=false;
+SunwardFrameContextV1 frame_context{}; // owner thread, lifecycle Gate
+uint64_t previous_frame_sample=0;
+void fill_input_health_locked(SunwardInputHealthV1& out,uint64_t now){
+    out={};out.size=sizeof(out);out.version=1;
+    out.publication_age_ms=out.source_observed_age_ms=SUNWARD_SESSION_AGE_UNKNOWN;
+    out.publications=input_publications;out.source_samples=source_samples;
+    if(input_publications){
+        out.flags|=SUNWARD_INPUT_HEALTH_PUBLISHED;
+        out.publication_age_ms=now>=last_input_ms?now-last_input_ms:0;
+        if(latest_input.available){
+            out.flags|=SUNWARD_INPUT_HEALTH_AVAILABLE;
+            out.connected_pads=latest_input.connected_pads;
+            out.key_count=latest_input.key_count;
+        }
+    }
+    if(source_available&&input_publications){
+        out.flags|=SUNWARD_INPUT_HEALTH_SOURCE_OBSERVED;
+        out.source_timestamp_us=latest_input.timestamp_us;
+        out.source_observed_age_ms=now>=source_observed_ms?now-source_observed_ms:0;
+    }
+}
 bool input_available_seen=false;
 thread_local uint32_t service_depth = 0;
 thread_local bool monitor_configuring = false;
@@ -263,6 +286,14 @@ int32_t __cdecl register_console_command(void* context,const wchar_t* name,const
     if(!module||module->phase!=ModulePhase::Initializing)return SUNWARD_NOT_READY;
     return extensions::register_command(module,name,description,fn,data);
 }
+int32_t __cdecl get_frame_context(void* context,SunwardFrameContextV1* out,uint32_t out_size){
+    if(!out||out_size<sizeof(*out))return SUNWARD_INVALID_ARGUMENT;
+    *out={};
+    if(owner.load(std::memory_order_acquire)!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
+    if(!callback_from(context,true)||!frame_context.size)return SUNWARD_NOT_READY;
+    *out=frame_context;
+    return SUNWARD_OK;
+}
 int32_t __cdecl query_api(void* context, const wchar_t* name, uint32_t major,
     uint32_t minimum_minor, void* out, uint32_t out_size) {
     if (owner.load(std::memory_order_acquire) != GetCurrentThreadId())
@@ -280,9 +311,15 @@ int32_t __cdecl query_api(void* context, const wchar_t* name, uint32_t major,
         return SUNWARD_OK;
     }
     if(wcscmp(name,SUNWARD_RUNTIME_EVENTS_API_NAME)==0){
-        if(major!=1||minimum_minor>0)return SUNWARD_UNSUPPORTED;
+        if(major!=1||minimum_minor>1)return SUNWARD_UNSUPPORTED;
         if(out_size<sizeof(SunwardRuntimeEventsApiV1))return SUNWARD_INVALID_ARGUMENT;
-        const SunwardRuntimeEventsApiV1 table{{sizeof(table),1,0,0},subscribe_runtime_events};
+        const SunwardRuntimeEventsApiV1 table{{sizeof(table),1,1,0},subscribe_runtime_events};
+        std::memcpy(out,&table,sizeof(table));return SUNWARD_OK;
+    }
+    if(wcscmp(name,SUNWARD_FRAME_API_NAME)==0){
+        if(major!=1||minimum_minor>0)return SUNWARD_UNSUPPORTED;
+        if(out_size<sizeof(SunwardFrameApiV1))return SUNWARD_INVALID_ARGUMENT;
+        const SunwardFrameApiV1 table{{sizeof(table),1,0,0},get_frame_context};
         std::memcpy(out,&table,sizeof(table));return SUNWARD_OK;
     }
     if(wcscmp(name,SUNWARD_CONSOLE_API_NAME)==0){
@@ -311,10 +348,37 @@ void reset_input_snapshot() {
     input_publications=0;
     last_input_ms=0;
     input_available_seen=false;
+    source_samples=0;source_observed_ms=0;source_available=false;
+    frame_context={};previous_frame_sample=0;
 }
 
-void input_health(SunwardHookStatsV3& stats) {
+void begin_frame_context(uint64_t frame,double dt){
     std::lock_guard<std::mutex> lock(input_mutex);
+    frame_context={};
+    frame_context.size=sizeof(frame_context);frame_context.version=1;
+    frame_context.phase=SUNWARD_FRAME_BEGIN;frame_context.frame=frame;
+    frame_context.captured_monotonic_ms=GetTickCount64();frame_context.delta_seconds=dt;
+    fill_input_health_locked(frame_context.input_health,frame_context.captured_monotonic_ms);
+    if(frame_context.input_health.flags&SUNWARD_INPUT_HEALTH_AVAILABLE){
+        frame_context.input=latest_input;
+        frame_context.input.available=1;
+        // Never expose unused or stale data beyond the producer's declared count.
+        for(uint32_t i=frame_context.input.connected_pads;i<4;++i)frame_context.input.pads[i]={};
+        for(uint32_t i=frame_context.input.key_count;i<64;++i)frame_context.input.keys[i]={};
+        if(source_samples!=previous_frame_sample)frame_context.flags|=SUNWARD_FRAME_NEW_INPUT_SAMPLE;
+    }else{
+        frame_context.input.size=sizeof(frame_context.input);
+        frame_context.input.version=1;
+    }
+    previous_frame_sample=source_samples;
+}
+void end_frame_context() noexcept {frame_context.phase=SUNWARD_FRAME_END;}
+void clear_frame_context() noexcept {frame_context={};}
+const SunwardFrameContextV1& current_frame_context() noexcept{return frame_context;}
+
+void input_health(SunwardHookStatsV3& stats,SunwardInputHealthV1* detail) {
+    std::lock_guard<std::mutex> lock(input_mutex);
+    if(detail)fill_input_health_locked(*detail,GetTickCount64());
     stats.input_publications=input_publications;
     if(input_publications){
         stats.session_flags|=SUNWARD_SESSION_INPUT_OBSERVED;
@@ -402,6 +466,8 @@ int32_t publish_input_snapshot(const SunwardInputSnapshotV1* snapshot) {
     bool first_available=false;
     {
         std::lock_guard<std::mutex> lock(input_mutex);
+        const bool new_source=snapshot->available&&
+            (!source_available||snapshot->timestamp_us!=latest_input.timestamp_us);
         latest_input = *snapshot;
         // Future publishers may append fields. The V1 reader receives only this
         // known prefix, so its reported size must describe the bytes we copy.
@@ -409,6 +475,8 @@ int32_t publish_input_snapshot(const SunwardInputSnapshotV1* snapshot) {
         if(owner.load(std::memory_order_acquire)){
             ++input_publications;
             last_input_ms=GetTickCount64();
+            if(new_source){++source_samples;source_observed_ms=last_input_ms;}
+            source_available=latest_input.available!=0;
             first_available=latest_input.available&&!input_available_seen;
             input_available_seen=input_available_seen||latest_input.available!=0;
         }

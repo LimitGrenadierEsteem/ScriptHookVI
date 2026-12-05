@@ -3,6 +3,7 @@
 #include "commands.h"
 #include "console.h"
 #include "../runtime_extensions.h"
+#include <sunward/sdk/game.h>
 #include <windows.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -281,21 +282,44 @@ void scripts(State& s) {
     append(s, L"Mapped ASI modules: " + std::to_wstring(count));
 }
 
-void game_api(State& s) {
+void game_api(State& s,bool detailed=false) {
     const sunward::sdk::Host host(&diagnostic_callbacks);
     SunwardTitleVersionV1 title{};
     const auto title_status=host.title_version(title);
     append(s,L"Game version: "+sunward::sdk::version_text(title.package_version,
         title_status==SUNWARD_OK&&(title.flags&SUNWARD_TITLE_PACKAGE_VERSION_KNOWN)));
     SunwardGameIntegrationV1 info{};
-    if(host.game_integration(info)==SUNWARD_OK){
+    const bool reported=host.game_integration(info)==SUNWARD_OK;
+    if(reported){
         append(s,L"Guest imports: "+std::to_wstring(info.imports_total-info.imports_missing)+L"/"
             +std::to_wstring(info.imports_total)+L" | dependencies: "
             +std::to_wstring(info.dependency_imports_total-info.dependency_imports_missing)+L"/"
             +std::to_wstring(info.dependency_imports_total));
         append(s,L"Guest build: "+std::wstring(info.build_blake3,info.build_blake3+64));
     }else append(s,L"Guest API report unavailable.");
+    if(detailed){
+        SunwardHookStatsV3 stats{};
+        const bool sampled=host.get_stats(stats)==SUNWARD_OK;
+        for(const auto& feature:sunward::sdk::game_features)
+            append(s,std::wstring(feature.name)+L": "+sunward::sdk::evidence_text(feature,
+                reported?&info:nullptr,sampled?&stats:nullptr));
+    }
     append(s,L"Private gameplay APIs: Entity / Player / World / Script VM / Events NOT_READY");
+}
+void input_status(State& s) {
+    SunwardInputHealthV1 health{};
+    const sunward::sdk::Game game{sunward::sdk::Host(&diagnostic_callbacks)};
+    if(game.input_health(health)!=SUNWARD_OK){append(s,L"Input telemetry unavailable.");return;}
+    const auto age=[](uint64_t value){return value==SUNWARD_SESSION_AGE_UNKNOWN?
+        std::wstring(L"WAIT"):std::to_wstring(value)+L" ms";};
+    append(s,L"GameInput sample observations: "+std::to_wstring(health.source_samples)
+        +L" | Hook publications: "+std::to_wstring(health.publications));
+    append(s,L"Input publication age: "+age(health.publication_age_ms)
+        +L" | source observed age: "+age(health.source_observed_age_ms));
+    if(health.flags&SUNWARD_INPUT_HEALTH_AVAILABLE)
+        append(s,L"Reported pad samples: "+std::to_wstring(health.connected_pads)
+            +L" | key records: "+std::to_wstring(health.key_count));
+    else append(s,L"Input source unavailable or not yet observed.");
 }
 void session(State& s) {
     SunwardHookStatsV3 stats{};
@@ -349,7 +373,7 @@ void execute(State& s) {
 
     switch (cmd) {
     case Command::Help:
-        append(s, L"help | clear | status | scripts | api | memory | uptime | version | history | close");
+        append(s, L"help | clear | status | scripts | api | input | memory | uptime | version | history | close");
         for(const auto& command:sunward::host::extensions::commands())
             append(s,command.first+L" - "+command.second);
         append(s, L"Enter: run | Tab: complete | Up/Down: history");
@@ -378,7 +402,8 @@ void execute(State& s) {
         break;
     }
     case Command::Scripts: scripts(s); break;
-    case Command::Api: game_api(s); break;
+    case Command::Api: game_api(s,true); break;
+    case Command::Input: input_status(s); break;
     case Command::Memory: memory(s); break;
     case Command::Uptime:
         append(s, L"Console uptime: " +
@@ -701,7 +726,7 @@ void complete_command(State& s,bool reverse) {
         if(prefix.empty())return;
         constexpr const wchar_t* names[]={
             L"help",L"clear",L"cls",L"status",L"scripts",
-            L"memory",L"mem",L"uptime",L"version",L"history",L"hist",L"close",L"exit",L"api"
+            L"memory",L"mem",L"uptime",L"version",L"history",L"hist",L"close",L"exit",L"api",L"input"
         };
         for(const auto* name:names){
             if(starts_with_ci(name,prefix))s.completion_matches.emplace_back(name);

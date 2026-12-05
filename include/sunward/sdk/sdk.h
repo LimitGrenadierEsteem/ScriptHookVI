@@ -10,3 +10,5 @@
 
 #include <sunward/sdk/events.h>
 #include <sunward/sdk/console.h>
+
+#include <sunward/sdk/game.h>

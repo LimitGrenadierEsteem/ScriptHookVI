@@ -449,3 +449,41 @@ is implied.
 The runtime event extension is distinct from sunward.game_events, which
 continues to return NOT_READY along with Entity, Player, World and Script VM.
 Game version and private gameplay ABI are separate facts.
+
+## Game frame context (0.4.13)
+
+Use Sunward SDK:
+
+    sunward::sdk::Game game(host);
+    SunwardFrameContextV1 frame{};
+    if (game.frame(frame) == SUNWARD_OK) {
+        // frame.frame, frame.delta_seconds, frame.phase
+        // frame.input_health and frame.input are owned copies.
+    }
+
+The sunward.frame extension (1.0) is valid inside owner-thread callbacks
+during a Tick only. Without a frame or active callback it returns NOT_READY
+on the owner thread; a call from another thread returns WRONG_THREAD.
+The context freezes the latest available GameInput adapter snapshot at the
+start of Tick. FRAME_END runs after ordinary ASI Tick callbacks and before
+the context is cleared. Runtime events 1.1 adds INPUT_SAMPLE (a new
+available source timestamp seen since the prior frame) and FRAME_END.
+V1 masks and event payload layout are unchanged. The SDK negotiates minor 1
+only if these bits are requested. Multiple source samples between frames
+coalesce. Reconnect or producer timestamp change establishes a new sample
+baseline; no physical key edge or action mapping is inferred.
+
+Use Game::input_health() or SunwardHookStatsV4 for worker-safe aggregates.
+Publications counts accepted Runtime-to-Hook copies. Source_samples counts
+distinct available timestamp observations, including the first after
+unavailability. Age is monotonic time since Hook first saw the current
+source timestamp, not input latency. Unavailable input has no key/pad
+records or source age. Pad samples are compacted by the existing producer,
+not physical slot IDs, and can include adapter-composed values. The SDK does
+not synthesize input. Raw input remains available only through the frame
+context or existing owner-thread API. The console logs no key/button values.
+
+Game::version() and Game::integration() reuse the verified title/report
+interfaces. game_features and evidence_text distinguish observed callbacks,
+installed guarded adapters, resolved imports and present export symbols;
+none grants access to private gameplay methods or object memory.

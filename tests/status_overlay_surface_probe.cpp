@@ -15,7 +15,7 @@ using sunward::status_overlay::StatusText;
 
 StatusText sample_text(bool detailed = false) {
     StatusText text;
-    text.status = L"v0.4.12 | ABI 1 | LOADED";
+    text.status = L"v0.4.13 | ABI 1 | LOADED";
     text.summary = L"Loaded 2 ASI | Tick-active 2";
     text.activity = L"Found 3 | Tasks 7/9 | Svc 4";
     if (detailed) text.detail = L"Rejected 0 | Quarantined 0 | Errors 0";
@@ -69,7 +69,7 @@ bool check_surface(UINT requested_dpi, bool summary, bool detailed) {
     const int dot_x = MulDiv(18, static_cast<int>(dpi), 96);
     const int dot_y = MulDiv(33, static_cast<int>(dpi), 96);
     const auto green = pixel(surface, dot_x, dot_y);
-    text.status = L"v0.4.12 | ABI 1 | CHECK LOG";
+    text.status = L"v0.4.13 | ABI 1 | CHECK LOG";
     text.warning = true;
     if (detailed) text.detail = L"Rejected 1 | Quarantined 0 | Errors 0";
     REQUIRE(surface.render(requested_dpi, text, 128));

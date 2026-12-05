@@ -12,9 +12,10 @@ public:
         if(!host_.supports(SUNWARD_CAP_RUNTIME_EVENTS))return SUNWARD_UNSUPPORTED;
         if(!mask||(mask&~SUNWARD_RUNTIME_EVENT_MASK)||!callback)return SUNWARD_INVALID_ARGUMENT;
         SunwardRuntimeEventsApiV1 table{};
-        const auto result=host_.query_api(SUNWARD_RUNTIME_EVENTS_API_NAME,1,0,table);
+        const uint32_t minimum=(mask&~SUNWARD_RUNTIME_EVENT_MASK_V1)?1u:0u;
+        const auto result=host_.query_api(SUNWARD_RUNTIME_EVENTS_API_NAME,1,minimum,table);
         if(result!=SUNWARD_OK)return result;
-        if(table.header.size<sizeof(table)||table.header.major!=1||!table.subscribe)
+        if(table.header.size<sizeof(table)||table.header.major!=1||table.header.minor<minimum||!table.subscribe)
             return SUNWARD_UNSUPPORTED;
         try{return table.subscribe(host_.module_context(),mask,callback,context);}
         catch(...){return SUNWARD_INTERNAL_ERROR;}

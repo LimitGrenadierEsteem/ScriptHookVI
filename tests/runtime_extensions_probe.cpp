@@ -43,16 +43,54 @@ int wmain(int argc,wchar_t** argv){
     CHECK(transcript().find(L"fixture.echo: OK | Hello SDK")==std::wstring::npos);
     CHECK(logs().find("fixture event: started")==std::string::npos);
     SunwardInputSnapshotV1 snapshot{};snapshot.size=sizeof(snapshot);snapshot.version=1;snapshot.available=1;
+    snapshot.timestamp_us=10;snapshot.connected_pads=1;
+    snapshot.pads[0].buttons=SUNWARD_PAD_A;
+    snapshot.pads[1].buttons=SUNWARD_PAD_B; // unused producer tail must be cleared
+    snapshot.keys[1].virtual_key=0x5A;
     CHECK(SunwardHookPublishInput(&snapshot)==SUNWARD_OK);
     CHECK(SunwardHookTick(.016)==SUNWARD_OK);
     CHECK(wait_for(L"fixture.echo: OK | Hello SDK"));
     auto text=logs();CHECK(text.find("fixture event: started")!=std::string::npos);
     CHECK(text.find("fixture event: input available")!=std::string::npos);
     CHECK(text.find("fixture event: frame")!=std::string::npos);
+    CHECK(text.find("fixture event: new sample")<text.find("fixture event: frame"));
+    CHECK(text.find("fixture event: frame")<text.find("fixture event: end frame"));
+    auto occurrences=[](const std::string& value,const std::string& part){
+        size_t count=0,pos=0;
+        while((pos=value.find(part,pos))!=std::string::npos){++count;pos+=part.size();}
+        return count;
+    };
+    SunwardHookStatsV4 stats{};
+    CHECK(SunwardHookGetStats(&stats.v3.v2.v1,sizeof(stats))==SUNWARD_OK);
+    CHECK(stats.v3.v2.v1.size==sizeof(stats)&&stats.input.source_samples==1);
+    CHECK(stats.input.publications==1&&stats.input.source_timestamp_us==10);
+    CHECK(SunwardHookPublishInput(&snapshot)==SUNWARD_OK);
+    CHECK(SunwardHookTick(.016)==SUNWARD_OK);
+    CHECK(occurrences(logs(),"fixture event: new sample")==1);
+    snapshot.timestamp_us=11;
+    CHECK(SunwardHookPublishInput(&snapshot)==SUNWARD_OK);
+    CHECK(SunwardHookTick(.016)==SUNWARD_OK);
+    CHECK(occurrences(logs(),"fixture event: new sample")==2);
+    CHECK(SunwardHookGetStats(&stats.v3.v2.v1,sizeof(stats))==SUNWARD_OK);
+    CHECK(stats.input.source_samples==2&&stats.input.publications==3);
+    CHECK(stats.input.connected_pads==1&&stats.input.key_count==0);
+    run(L"input");CHECK(wait_for(L"GameInput sample observations: 2 | Hook publications: 3"));
     snapshot.available=0;CHECK(SunwardHookPublishInput(&snapshot)==SUNWARD_OK);
     CHECK(SunwardHookTick(.016)==SUNWARD_OK);
     CHECK(logs().find("fixture event: input unavailable")!=std::string::npos);
+    CHECK(SunwardHookGetStats(&stats.v3.v2.v1,sizeof(stats))==SUNWARD_OK);
+    CHECK(stats.input.source_samples==2&&stats.input.publications==4);
+    CHECK(stats.input.flags==SUNWARD_INPUT_HEALTH_PUBLISHED);
+    CHECK(stats.input.source_observed_age_ms==SUNWARD_SESSION_AGE_UNKNOWN);
+    CHECK(stats.input.connected_pads==0);
+    // Producer reappearing with the same timestamp establishes a new baseline.
+    snapshot.available=1;
+    CHECK(SunwardHookPublishInput(&snapshot)==SUNWARD_OK);
+    CHECK(SunwardHookTick(.016)==SUNWARD_OK);
+    CHECK(occurrences(logs(),"fixture event: new sample")==3);
     CHECK(SunwardHookShutdown()==SUNWARD_OK);
+    CHECK(SunwardHookGetStats(&stats.v3.v2.v1,sizeof(stats))==SUNWARD_OK);
+    CHECK(stats.input.flags==0&&stats.input.source_samples==0);
     CHECK(logs().find("fixture event: stopping")!=std::string::npos);
     // New lifecycle: no stale registrations, queue or replies.
     CHECK(SunwardHookInitialize(root.c_str())==SUNWARD_OK);

@@ -1,6 +1,6 @@
-# Script Hook VI 0.4.12 (ABI 1)
+# Script Hook VI 0.4.13 (ABI 1)
 
-> **Version 0.4.12.** Windows x64 Release build: all 26 CTest checks passed, including runtime events and custom console commands. An independent ASI built with the installed Sunward SDK package passed isolated lifecycle and configuration-preservation checks. The SDK umbrella header is now sunward/sdk/sdk.h. The installed host and monitor were updated; a fresh in-game check is pending. Native gameplay interfaces remain unverified. The separate runtime and game are not distributed here.
+> **Version 0.4.13.** Windows x64 Release build: all 27 CTest checks passed, including frame context, sampled input, and runtime event ordering. An independent ASI built with the installed Sunward SDK package passed isolated lifecycle and configuration-preservation checks. The host and monitor were updated. The preceding 0.4.12 game session confirmed the ORIGIN callback, GameInput publication and running title identity; a fresh 0.4.13 game-session check is pending. Private gameplay interfaces remain unverified. The separate runtime and game are not distributed here.
 
 This independent checkout contains the ScriptHook host, SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
@@ -598,3 +598,16 @@ from the UI worker and dispatched only on the Hook owner thread. Replies
 are bounded. Registrations are revoked on failed Init, callback failure and
 shutdown. No title-native gameplay event or private Entity/Player/World/VM
 interface is exposed by this release.
+
+### Script Hook VI 0.4.13 - game frame and input context
+
+SDK Game::frame() exposes a copied context for each accepted Hook Tick:
+frame index, delta, phase and a stable GameInput adapter sample. The same
+sample is visible to subscriptions, queued commands, tasks and Tick.
+Runtime events minor 1 adds INPUT_SAMPLE and FRAME_END. INPUT_SAMPLE is
+a newly observed producer timestamp, not a physical key edge or device
+event. V4 statistics and Game::input_health() distinguish Hook publication
+cadence from new source samples. The input console command reports only
+aggregate counts and observed ages. The api command distinguishes observed
+callbacks, installed adapters, bound imports, and present exports. Native
+Entity, Player, World, Script VM and game events are still NOT_READY.

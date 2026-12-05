@@ -10,6 +10,7 @@ int32_t register_command(Module*,const wchar_t*,const wchar_t*,SunwardConsoleCom
 void revoke(Module*) noexcept;
 void reset() noexcept;
 void frame(uint64_t,double) noexcept;
+void frame_end(uint64_t,double) noexcept;
 void stopping() noexcept;
 void dispatch_commands() noexcept;
 // UI worker receives no module pointers or native callbacks.

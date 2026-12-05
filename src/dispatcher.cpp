@@ -28,6 +28,7 @@ extern "C" int32_t __cdecl SunwardHookTick(double dt) {
 
     auto began = Clock::now();
     const auto frame=ticks.fetch_add(1,std::memory_order_relaxed)+1;
+    begin_frame_context(frame,dt);
     extensions::frame(frame,dt);
     extensions::dispatch_commands();
     dispatch_tasks(SUNWARD_TASKS_PER_FRAME);
@@ -59,6 +60,9 @@ extern "C" int32_t __cdecl SunwardHookTick(double dt) {
         ++dispatched;
     }
 
+    end_frame_context();
+    extensions::frame_end(frame,dt);
+    clear_frame_context();
     callbacks.fetch_add(dispatched, std::memory_order_relaxed);
     if (compact || std::any_of(reg.ticking.begin(), reg.ticking.end(),
         [](Module* module) { return !module->tick; })) {
