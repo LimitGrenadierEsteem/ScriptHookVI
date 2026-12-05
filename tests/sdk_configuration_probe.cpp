@@ -97,6 +97,15 @@ void generic_read_cases() {
         "Long=abcdefghijklmnopqrstuvwxyz\r\n[Another]\r\nMode=separate\r\n";
     REQUIRE(config::create_if_missing(path, initial) == Result::created);
     REQUIRE(read_file(path) == initial);
+    const config::File file(path);
+    REQUIRE(file.path()==path);
+    REQUIRE(file.create_defaults("different")==Result::already_exists);
+    REQUIRE(file.enabled(L"View",L"Single",false));
+    REQUIRE(!file.enabled(L"Missing",L"Unknown",false));
+    REQUIRE(file.number(L"View",L"Single",99)==1);
+    REQUIRE(file.read(L"View",L"Mode",value));
+    REQUIRE(std::wcscmp(value,L"compact")==0);
+    REQUIRE(read_file(path)==initial);
     REQUIRE(config::read_value(path, L"view", L"MODE", value, std::size(value)));
     REQUIRE(std::wcscmp(value, L"compact") == 0);
 

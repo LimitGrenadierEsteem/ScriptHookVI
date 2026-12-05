@@ -9,6 +9,20 @@
 
 namespace sunward::sdk {
 
+inline const wchar_t* status_text(int32_t status) noexcept {
+    switch(status){
+    case SUNWARD_OK: return L"OK";
+    case SUNWARD_INVALID_ARGUMENT: return L"INVALID_ARGUMENT";
+    case SUNWARD_WRONG_THREAD: return L"WRONG_THREAD";
+    case SUNWARD_BUSY: return L"BUSY";
+    case SUNWARD_IO_ERROR: return L"IO_ERROR";
+    case SUNWARD_NOT_READY: return L"NOT_READY";
+    case SUNWARD_INTERNAL_ERROR: return L"INTERNAL_ERROR";
+    case SUNWARD_UNSUPPORTED: return L"UNSUPPORTED";
+    default: return L"UNKNOWN_STATUS";
+    }
+}
+
 // Canonical numeric PE version; UNKNOWN never masquerades as 0.0.0.0.
 inline std::wstring version_text(const uint16_t (&v)[4], bool known) {
     if (!known) return L"UNKNOWN";
@@ -40,7 +54,8 @@ inline const wchar_t* module_state_text(uint32_t state) noexcept {
 // active-callback rules. A queried table borrows the same lifetime/context.
 class Host final {
 public:
-    explicit Host(const SunwardScriptHostV1* host = nullptr) noexcept : host_(host) {}
+    Host() noexcept = default;
+    explicit Host(const SunwardScriptHostV1* host) noexcept : host_(host) {}
 
     int32_t status() const noexcept {
         if (!host_) return SUNWARD_NOT_READY;
@@ -157,6 +172,11 @@ public:
                 + std::to_wstring(info.features);
             (void)log(line.c_str());
         } catch (...) {}
+    }
+
+    void log_startup(const wchar_t* name) const noexcept {
+        log_game_identity(name);
+        log_game_integration(name);
     }
 
     int32_t module_diagnostics(uint32_t index, SunwardModuleDiagnosticsV1& output) const noexcept {
@@ -305,7 +325,7 @@ public:
     }
 
 private:
-    const SunwardScriptHostV1* host_;
+    const SunwardScriptHostV1* host_ = nullptr;
 
     bool contains(std::size_t end) const noexcept {
         return status() == SUNWARD_OK && host_->size >= end;

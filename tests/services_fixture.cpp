@@ -1,4 +1,5 @@
 #include "sunward_extensions.h"
+#include <sunward/sdk/services.h>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -35,6 +36,13 @@ int32_t __cdecl reenter(void*, const void*, uint32_t, void*, uint32_t) {
     return SunwardHookShutdown();
 }
 int32_t __cdecl fail_service(void*, const void*, uint32_t, void*, uint32_t) { throw 7; }
+struct TypedRequest { int32_t value; };
+struct TypedReply { int32_t value; };
+int32_t typed_echo(void*, const TypedRequest& in, TypedReply& out) {
+    if(in.value<0||in.value==INT32_MAX)return SUNWARD_INVALID_ARGUMENT;
+    out.value=in.value+1;
+    return SUNWARD_OK;
+}
 void check_query_contract() {
     struct Output { SunwardServicesApiV1 table; uint64_t guard; } out{};
     out.guard = 0xC0FFEE1234567890ull;
@@ -77,6 +85,8 @@ extern "C" __declspec(dllexport) int32_t __cdecl SunwardScriptInit(const Sunward
     check_query_contract();
     if (!services.register_service || !services.call_service) return SUNWARD_NOT_READY;
 #ifdef SERVICE_PROVIDER
+    const sunward::sdk::Services typed{sunward::sdk::Host(input)};
+    check(typed.publish<TypedRequest,TypedReply,typed_echo>(L"test.typed",{1,2})==SUNWARD_OK);
     check(services.register_service(host.module_context, L"test.versioned", {1, 3}, echo,
         const_cast<int32_t*>(&value_one)) == SUNWARD_OK);
     check(services.register_service(host.module_context, L"test.versioned", {2, 0}, echo,
@@ -98,6 +108,14 @@ extern "C" __declspec(dllexport) int32_t __cdecl SunwardScriptInit(const Sunward
 extern "C" __declspec(dllexport) void __cdecl SunwardScriptTick(double) {
     if (frames++ != 0) return;
 #ifndef SERVICE_PROVIDER
+    const sunward::sdk::Services typed{sunward::sdk::Host(&host)};
+    TypedReply reply{99};
+    SunwardServiceVersionV2 typed_version{};
+    check(typed.call(L"test.typed",{1,1},TypedRequest{41},reply,&typed_version)==SUNWARD_OK);
+    check(reply.value==42 && typed_version.major==1 && typed_version.minor==2);
+    check(typed.call(L"test.typed",{1,1},TypedRequest{-1},reply,&typed_version)==SUNWARD_INVALID_ARGUMENT);
+    check(reply.value==0 && typed_version.major==0);
+    check(typed.call(L"test.typed",{2,0},TypedRequest{41},reply)==SUNWARD_NOT_READY);
     int32_t result = 0;
     SunwardServiceVersionV2 actual{};
     check(services.call_service(host.module_context, L"test.versioned", 1, 2,

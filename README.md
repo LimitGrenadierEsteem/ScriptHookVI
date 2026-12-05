@@ -1,6 +1,6 @@
-# Script Hook VI 0.4.10 (ABI 1)
+# Script Hook VI 0.4.11 (ABI 1)
 
-> **Version 0.4.10.** The Windows x64 Release build passed all 23 CTest checks, including keyboard input. Developer Console is built into ScriptHookVI.dll; the legacy console ASI has been retired from the installed setup. Running-title identity was verified in a real 0.4.9 session. A fresh game-session check of 0.4.10 is pending. The separate runtime and game are not distributed in this repository.
+> **Version 0.4.11.** The Windows x64 Release build passed all 25 CTest checks, including typed services, plugin lifecycle and console keyboard input. A separately built ASI using the installed SDK CMake package passed an isolated host lifecycle and configuration-preservation check. Developer Console remains built into ScriptHookVI.dll. Running-title identity and console initialization were verified in a real 0.4.10 session; a fresh game-session check of 0.4.11 is pending. The separate runtime and game are not distributed in this repository.
 
 This independent checkout contains the ScriptHook host, CDK/SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
@@ -570,3 +570,17 @@ Tick and input freshness. Private gameplay APIs remain NOT_READY.
 Read-only module diagnostics are exposed through ABI-1 SDK snapshots,
 sampled no more frequently than 250 ms on Tick and immediately at lifecycle
 boundaries. The console is not counted as an ASI.
+
+### Script Hook VI 0.4.11 - simpler CDK
+
+Use the umbrella header sunward/sdk/cdk.h. The new SUNWARD_SDK_PLUGIN
+and SUNWARD_SDK_TICK_PLUGIN macros generate the existing ABI-1 exports
+from a C++ plugin object with init(Host), shutdown(Host), and optional
+tick(Host,double). Set a required capability mask if needed. No Tick
+export is generated for a plugin that does not need frame callbacks.
+
+configuration::File wraps the existing validated read/create-only INI
+functions. Services wraps the major/minor service registry with typed
+plain payloads and checked version negotiation. See docs/sdk.md and
+examples/sdk_plugin.cpp; examples/standalone/CMakeLists.txt builds a
+standalone ASI against the installed SDK package.

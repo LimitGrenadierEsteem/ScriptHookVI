@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(SunwardSDK VERSION 0.4.10 LANGUAGES CXX)
+project(SunwardSDK VERSION 0.4.11 LANGUAGES CXX)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "Sunward SDK requires Windows x64")
 endif()
@@ -39,4 +39,6 @@ install(FILES
   DESTINATION "${SUNWARD_SDK_CMAKE_DESTINATION}" COMPONENT ScriptHookSDK)
 install(FILES ../examples/sdk_plugin.cpp
   DESTINATION share/SunwardSDK/examples COMPONENT ScriptHookSDK)
+install(FILES ../examples/standalone/CMakeLists.txt
+  DESTINATION share/SunwardSDK/examples/standalone COMPONENT ScriptHookSDK)
 install(FILES ../docs/sdk.md DESTINATION share/SunwardSDK COMPONENT ScriptHookSDK)

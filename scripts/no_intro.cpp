@@ -43,13 +43,13 @@ SunwardNoIntroConfigure(const wchar_t* root) noexcept {
         const std::filesystem::path game_root(root);
         if (!game_root.is_absolute()) return 0;
         const auto ini = game_root / L"scripts" / L"SunwardNoIntro.ini";
-        if (configuration::read_uint32(ini, L"Intro", L"Enabled", 1, 0, 1) != 1)
-            return 0;
-        signature.width = configuration::read_uint32(ini, L"Intro", L"Width", 0);
-        signature.height = configuration::read_uint32(ini, L"Intro", L"Height", 0);
-        signature.frames = configuration::read_uint32(ini, L"Intro", L"Frames", 0);
-        signature.rate = configuration::read_uint32(ini, L"Intro", L"FrameRate", 0);
-        signature.divisor = configuration::read_uint32(ini, L"Intro", L"FrameRateDiv", 0);
+        const configuration::File file(ini);
+        if (!file.enabled(L"Intro", L"Enabled")) return 0;
+        signature.width = file.number(L"Intro", L"Width", 0);
+        signature.height = file.number(L"Intro", L"Height", 0);
+        signature.frames = file.number(L"Intro", L"Frames", 0);
+        signature.rate = file.number(L"Intro", L"FrameRate", 0);
+        signature.divisor = file.number(L"Intro", L"FrameRateDiv", 0);
         signature.armed = signature.width && signature.height && signature.frames
             && signature.rate && signature.divisor;
         return 1; // Observation-only mode is a valid early policy.
@@ -88,10 +88,9 @@ SunwardScriptInit(const SunwardScriptHostV1* host) noexcept {
             ? L"NoIntro: exact one-shot signature armed"
             : L"NoIntro: observation only, no matching signature configured");
     }
-    view.log_game_identity(L"NoIntro");
-    view.log_game_integration(L"NoIntro");
-    const auto file = configuration::adjacent_path(&module_anchor, L"SunwardNoIntro.ini");
-    if (configuration::create_if_missing(file, defaults)
+    view.log_startup(L"NoIntro");
+    const auto file = configuration::File::adjacent(&module_anchor, L"SunwardNoIntro.ini");
+    if (file.create_defaults(defaults)
         == configuration::CreateResult::unavailable)
         (void)view.log(L"NoIntro: configuration unavailable; current policy remains unchanged");
     return SUNWARD_OK;

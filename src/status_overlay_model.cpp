@@ -76,7 +76,7 @@ std::string initial_configuration(const Settings& settings) {
     std::string ascii_key;
     ascii_key.reserve(key.size());
     for (const wchar_t character : key) ascii_key.push_back(static_cast<char>(character));
-    return "; Script Hook VI 0.4.10 configuration.\r\n"
+    return "; Script Hook VI 0.4.11 configuration.\r\n"
         "; Created beside ScriptHookVI.dll on successful initialization.\r\n"
         "; Edit this file, then restart the game. Existing files are preserved.\r\n"
         "; Missing or invalid values use built-in defaults.\r\n"
@@ -115,27 +115,7 @@ bool publish_new_configuration(const std::filesystem::path& path,
 
 unsigned read_number(const std::filesystem::path& path, const wchar_t* key,
     unsigned fallback, unsigned minimum, unsigned maximum) noexcept {
-    wchar_t text[32]{};
-    if (!sdk::configuration::read_value(path, L"Overlay", key, text,
-            std::size(text))) return fallback;
-    const auto length = std::wcslen(text);
-
-    // INI permits surrounding horizontal whitespace, but signs, suffixes,
-    // fractions, exponent notation and integer wraparound are not accepted.
-    const wchar_t* begin = text;
-    const wchar_t* end = text + length;
-    while (begin != end && (*begin == L' ' || *begin == L'\t')) ++begin;
-    while (end != begin && (end[-1] == L' ' || end[-1] == L'\t')) --end;
-    if (begin == end) return fallback;
-    unsigned value = 0;
-    for (auto cursor = begin; cursor != end; ++cursor) {
-        if (*cursor < L'0' || *cursor > L'9') return fallback;
-        const auto digit = static_cast<unsigned>(*cursor - L'0');
-        if (value > (std::numeric_limits<unsigned>::max() - digit) / 10)
-            return fallback;
-        value = value * 10 + digit;
-    }
-    return value >= minimum && value <= maximum ? value : fallback;
+    return sdk::configuration::read_uint32(path,L"Overlay",key,fallback,minimum,maximum);
 }
 
 sdk::RevealStyle read_style(const std::filesystem::path& path,
@@ -181,7 +161,7 @@ Settings load_settings(const wchar_t* config_directory) noexcept {
         if (bytes > maximum_ini_size) return result;
 
         result.enabled = read_number(path, L"Enabled", 1, 0, 1) != 0;
-        result.console_enabled = sdk::configuration::read_uint32(path,L"Console",L"Enabled",1,0,1)!=0;
+        result.console_enabled = sdk::configuration::File(path).enabled(L"Console",L"Enabled");
         result.detailed = read_number(path, L"Detailed", 0, 0, 1) != 0;
         result.show_activity = read_number(path, L"ShowActivity", 1, 0, 1) != 0;
         result.show_health = read_number(path, L"ShowHealth", 1, 0, 1) != 0;

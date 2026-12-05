@@ -343,3 +343,68 @@ after shutdown until the next Init. Samples are best-effort, not a live
 transaction. Host::copy_diagnostics() copies only read-only callbacks into
 caller-owned storage; never module context or mutable callbacks. Join all
 readers before host unload. The built-in console uses this shared interface.
+
+## Quick start with CDK 0.4.11
+
+Link Sunward::SDK and include sunward/sdk/cdk.h. A minimal ASI:
+
+    struct MyPlugin {
+        int32_t init(sunward::sdk::Host host) {
+            host.log_startup(L"MyPlugin");
+            return SUNWARD_OK;
+        }
+        void shutdown(sunward::sdk::Host) {}
+    };
+    SUNWARD_SDK_PLUGIN(MyPlugin, 0)
+
+For frame work, add void tick(Host, double) and use
+SUNWARD_SDK_TICK_PLUGIN(MyPlugin, SUNWARD_CAP_GAME_THREAD).
+The mask is checked against the host's advertised capabilities before
+Init; individual callbacks still enforce size and active-callback rules.
+Create resources in init, not in static constructors/DllMain. A failed
+Init return must roll back plugin-owned resources. The host cancels
+registered services and pending tasks on failure. Shutdown stops and
+joins workers; it is called only after a successful Init. Lifecycle
+exceptions reach the host's existing fault/quarantine policy.
+
+### Configuration
+
+    const auto ini = sunward::sdk::configuration::File::adjacent(
+        &module_anchor, L"MyPlugin.ini");
+    const bool enabled = ini.enabled(L"Main", L"Enabled", true);
+    const auto interval = ini.number(L"Main", L"Interval", 250, 10, 5000);
+    ini.create_defaults("[Main]\r\nEnabled=1\r\nInterval=250\r\n");
+
+module_anchor must be a static object inside the ASI. Read settings once
+during Init. Existing INIs are never overwritten.
+
+### Typed services
+
+    struct Request { int32_t value; };
+    struct Reply { int32_t value; };
+    int32_t echo(void*, const Request& request, Reply& reply) {
+        reply.value = request.value;
+        return SUNWARD_OK;
+    }
+    // Provider, in Init:
+    sunward::sdk::Services services(host);
+    auto registered = services.publish<Request, Reply, echo>(
+        L"example.echo", {1, 0});
+    // Consumer, in an active Hook callback:
+    Reply result{};
+    SunwardServiceVersionV2 negotiated{};
+    auto status = services.call(L"example.echo", {1, 0},
+        Request{42}, result, &negotiated);
+
+Declare manifest dependencies for consumers. Requests/replies must be
+fixed-layout, trivially-copyable records without pointers, handles,
+owning objects or STL fields; nested pointer fields cannot be detected
+automatically in C++17. Publish during Init; the underlying owner-thread
+and callback-scope rules are unchanged. Only a successful matching
+major/minor reply is copied to output; otherwise output and negotiated
+version are cleared. Older hosts without Services V2 return UNSUPPORTED.
+These are inter-plugin services, not private gameplay natives.
+
+The installed SDK includes an independent CMake example in
+share/SunwardSDK/examples/standalone. Configure it with the installed SDK
+prefix in CMAKE_PREFIX_PATH. ABI 1 and manual exports remain supported.

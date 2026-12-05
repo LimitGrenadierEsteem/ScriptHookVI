@@ -1,6 +1,9 @@
 #pragma once
-// Common Development Kit umbrella for host, configuration and overlay controls.
+// Common Development Kit umbrella for lifecycle, services, configuration and diagnostics.
 #include <sunward_script_hook.h>
 #include <sunward/sdk/host.h>
 #include <sunward/sdk/configuration.h>
 #include <sunward/sdk/overlay_controls.h>
+
+#include <sunward/sdk/plugin.h>
+#include <sunward/sdk/services.h>

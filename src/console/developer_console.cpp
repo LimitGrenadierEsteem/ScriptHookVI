@@ -1205,8 +1205,7 @@ int32_t start(const SunwardScriptHostV1* api) {
         shutdown();
         return SUNWARD_INTERNAL_ERROR;
     }
-    sdk_host.log_game_identity(L"Developer console");
-    sdk_host.log_game_integration(L"Developer console");
+    sdk_host.log_startup(L"Developer console");
     (void)sdk_host.log(L"Built-in Developer Console " SUNWARD_HOOK_VERSION_TEXT L" ready: tilde");
     return SUNWARD_OK;
 }
