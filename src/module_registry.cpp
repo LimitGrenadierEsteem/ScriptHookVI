@@ -37,9 +37,16 @@ void load_script(const fs::path& path,size_t index) {
     auto began=Clock::now();
     auto entry=std::make_unique<Module>();
     entry->index=index;
+    // Optional plug-ins must not block the game thread on a loader error dialog.
+    // Scope the policy to this thread and retain the actual LoadLibrary error.
+    DWORD previous_error_mode=0;
+    const DWORD load_error_mode=GetThreadErrorMode()|SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX;
+    const bool changed_error_mode=SetThreadErrorMode(load_error_mode,&previous_error_mode)!=FALSE;
     entry->handle=LoadLibraryExW(path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+    const DWORD load_error=entry->handle?ERROR_SUCCESS:GetLastError();
+    if(changed_error_mode)SetThreadErrorMode(previous_error_mode,nullptr);
     if(!entry->handle){
-        r.win32_error=GetLastError();r.state=SUNWARD_MODULE_LOAD_FAILED;
+        r.win32_error=load_error;r.state=SUNWARD_MODULE_LOAD_FAILED;
         r.load_us=elapsed_us(began);rejected.fetch_add(1);log::record(r,L"DLL load failed");return;
     }
     auto abi=symbol<SunwardScriptAbiFn>(entry->handle,"SunwardScriptAbi");

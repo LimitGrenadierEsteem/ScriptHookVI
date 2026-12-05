@@ -8,7 +8,7 @@
 namespace sunward::status_overlay {
 
 struct Settings {
-    wchar_t game_version[32]{}; // selected executable PE version; guest build is reported separately
+    wchar_t game_version[48]{}; // verified title package version and short guest build hash
     wchar_t api_summary[64]{}; // verified guest import/adaptor summary
     bool enabled = true;
     bool detailed = false;

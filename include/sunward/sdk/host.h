@@ -80,14 +80,28 @@ public:
         return SUNWARD_OK;
     }
 
-    // Shared startup diagnostic; old hosts remain compatible.
+    // Running game version, not the legacy outer executable resource.
+    int32_t title_version(SunwardTitleVersionV1& output) const noexcept {
+        output={};
+        SunwardGetTitleVersionFn function=nullptr;
+        const auto ready=callback(&SunwardScriptHostV1::get_title_version,
+            offsetof(SunwardScriptHostV1,get_title_version)+sizeof(function),
+            SUNWARD_CAP_TITLE_VERSION,function);
+        if(ready!=SUNWARD_OK)return ready;
+        const auto result=invoke([&]{return function(&output,sizeof(output));});
+        if(result!=SUNWARD_OK){output={};return result;}
+        if(output.size<sizeof(output)||output.version!=1){output={};return SUNWARD_UNSUPPORTED;}
+        return SUNWARD_OK;
+    }
+
+    // Shared startup diagnostic; old hosts never substitute the wrapper version.
     void log_game_identity(const wchar_t* plugin) const noexcept {
         try {
-            SunwardGameIdentityV1 identity{};
-            const auto result = game_identity(identity);
-            const auto line = std::wstring(plugin ? plugin : L"Plugin") + L": executable PE version "
-                + version_text(identity.file_version, result == SUNWARD_OK
-                    && (identity.flags & SUNWARD_GAME_VERSION_KNOWN));
+            SunwardTitleVersionV1 title{};
+            const auto result=title_version(title);
+            const auto line=std::wstring(plugin?plugin:L"Plugin")+L": game version "
+                +version_text(title.package_version,result==SUNWARD_OK
+                    && (title.flags&SUNWARD_TITLE_PACKAGE_VERSION_KNOWN));
             (void)log(line.c_str());
         } catch (...) {}
     }

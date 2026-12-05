@@ -1,6 +1,6 @@
-# Script Hook VI 0.4.8 (ABI 1)
+# Script Hook VI 0.4.9 (ABI 1)
 
-> **Version 0.4.8.** The Windows x64 host Release build passed all 23 CTest checks, including the interactive keyboard test. The installed host and its existing ASIs were updated together. The new session-health telemetry was tested in isolation; a real game-session check of 0.4.8 is still pending. The separate runtime and game are not distributed in this repository.
+> **Version 0.4.9.** The Windows x64 Release build passed all 23 CTest checks. The host and existing ASIs were updated together. Running-title identity is separate from outer executable metadata; unknown guest builds report UNKNOWN. A fresh game-session check of 0.4.9 is pending. The separate runtime and game are not distributed in this repository.
 
 This independent checkout contains the ScriptHook host, CDK/SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
@@ -532,3 +532,22 @@ not necessarily a frozen game. Set ShowHealth=0 under [Overlay] to hide the
 extra row. Existing configuration files remain unchanged. The log records the
 first completed Tick and first available input snapshot, without storing keys
 or controller contents. Private gameplay APIs still return NOT_READY.
+
+### Script Hook VI 0.4.9 - running game version
+
+The title version is no longer the outer executable/engine VERSIONINFO.
+The runtime's existing guest BLAKE3 report is matched against an exact
+package-version catalog only after the ORIGIN frame callback is observed.
+The current title package declares version 1.0.2.1 in both appxmanifest.xml
+and MicrosoftGame.Config. Its inner PE has no VERSIONINFO. The catalog
+binds that package version to the measured guest hash, not the mutable
+wrapper version. Unknown hashes or reports without an observed guest
+frame return UNKNOWN. The legacy GameIdentityV1 and Schema 3 still
+describe the selected outer EXE for ABI compatibility; Schema 4 uses
+the guest hash for code compatibility.
+
+Use the size-gated SDK Host::title_version() / SunwardHookGetTitleVersion
+to retrieve the title package version, source, flags and full guest
+hash. The panel and common plugin startup logs use this title version.
+This is package metadata associated with an exact guest build, not a
+claim that an official in-game version getter was located.

@@ -43,7 +43,8 @@ void log_host_capabilities() noexcept {
         {SUNWARD_CAP_INPUT,L"input snapshot"},
         {SUNWARD_CAP_EXTENSIONS,L"extension query"},
         {SUNWARD_CAP_SERVICES_V2,L"services v2"},
-        {SUNWARD_CAP_GAME_IDENTITY,L"executable identity"},
+        {SUNWARD_CAP_GAME_IDENTITY,L"outer executable identity (legacy)"},
+        {SUNWARD_CAP_TITLE_VERSION,L"running title version query"},
         {SUNWARD_CAP_GAME_INTEGRATION,L"guest API integration report"}
     };
     for(const auto& item:items){
@@ -179,8 +180,8 @@ std::atomic<SunwardMonitorConfigureFn> monitor_configure{nullptr};
 SunwardScriptHostV1 api{
     sizeof(SunwardScriptHostV1), SUNWARD_SCRIPT_ABI, log::message, nullptr,
     SunwardHookGetStats, nullptr,
-    SUNWARD_CAP_GAME_THREAD | SUNWARD_CAP_TASK_QUEUE | SUNWARD_CAP_SERVICES | SUNWARD_CAP_MODULE_PROFILER | SUNWARD_CAP_INPUT | SUNWARD_CAP_EXTENSIONS | SUNWARD_CAP_SERVICES_V2 | SUNWARD_CAP_GAME_IDENTITY | SUNWARD_CAP_GAME_INTEGRATION,
-    is_game_thread, enqueue_task, register_service, call_service, get_input_snapshot, query_api, SunwardHookGetGameIdentity, SunwardHookGetGameIntegration
+    SUNWARD_CAP_GAME_THREAD | SUNWARD_CAP_TASK_QUEUE | SUNWARD_CAP_SERVICES | SUNWARD_CAP_MODULE_PROFILER | SUNWARD_CAP_INPUT | SUNWARD_CAP_EXTENSIONS | SUNWARD_CAP_SERVICES_V2 | SUNWARD_CAP_GAME_IDENTITY | SUNWARD_CAP_GAME_INTEGRATION | SUNWARD_CAP_TITLE_VERSION,
+    is_game_thread, enqueue_task, register_service, call_service, get_input_snapshot, query_api, SunwardHookGetGameIdentity, SunwardHookGetGameIntegration, SunwardHookGetTitleVersion
 };
 }
 using namespace sunward::host;
@@ -197,6 +198,14 @@ extern "C" int32_t __cdecl SunwardHookGetGameIntegration(SunwardGameIntegrationV
     std::lock_guard<std::mutex> lock(game_integration_mutex);
     *out=game_integration_snapshot;
     return out->size?SUNWARD_OK:SUNWARD_NOT_READY;
+}
+extern "C" int32_t __cdecl SunwardHookGetTitleVersion(SunwardTitleVersionV1* out,uint32_t out_size){
+    if(!out||out_size<sizeof(*out))return SUNWARD_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(game_integration_mutex);
+    *out={};
+    if(!owner.load(std::memory_order_acquire))return SUNWARD_NOT_READY;
+    *out=sunward::game_version::running_title(game_integration_snapshot);
+    return SUNWARD_OK;
 }
 extern "C" int32_t __cdecl SunwardHookConfigureGameIntegration(const SunwardGameIntegrationV1* info){
     Gate gate;
@@ -353,6 +362,8 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
             sunward::log::message(L"Guest API integration report: NOT SUPPLIED by runtime; only executable PE identity is known");
             sunward::log::message(L"Gameplay API status: Entity, Player and World interfaces are not exposed; ABI/object lifetime remains unverified. Script VM and game events: NOT_READY");
         }
+        const auto title_version=sunward::game_version::running_title(integration);
+        sunward::log::message(sunward::game_version::describe_title(title_version).c_str());
         const auto plan=sunward::plan_scripts(scripts,paths);
         paths.clear();
         std::unordered_map<std::string,size_t> indices;
@@ -407,7 +418,12 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
         // Resolve the running DLL rather than the process/CWD. Configuration is
         // created only after host initialization succeeded, never by ABI queries.
         auto overlay_settings = prepare_overlay_settings(game_directory);
-        const auto game_label=sunward::sdk::version_text(game.file,game.has_resource);
+        auto game_label=sunward::sdk::version_text(title_version.package_version,
+            (title_version.flags&SUNWARD_TITLE_PACKAGE_VERSION_KNOWN)!=0);
+        if(title_version.flags&SUNWARD_TITLE_BUILD_KNOWN){
+            game_label+=L" | ";
+            game_label+=std::wstring(title_version.build_blake3,title_version.build_blake3+8);
+        }
         wcsncpy_s(overlay_settings.game_version,_countof(overlay_settings.game_version),game_label.c_str(),_TRUNCATE);
         if(integration.size){
             const auto total=integration.imports_total+integration.dependency_imports_total;

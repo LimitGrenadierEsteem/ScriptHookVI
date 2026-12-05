@@ -111,7 +111,7 @@ StatusText read_status(const Context& state) {
     auto result=describe(available ? &stats.v2 : nullptr, state.settings.detailed,
         state.settings.toggle_key, state.settings.show_activity);
     if(state.settings.game_version[0])
-        result.game=std::wstring(L"Executable PE: ")+state.settings.game_version;
+        result.game=std::wstring(L"Game version: ")+state.settings.game_version;
     if(state.settings.api_summary[0])
         result.api=state.settings.api_summary;
     if(state.settings.show_health)

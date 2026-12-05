@@ -319,3 +319,16 @@ received input and the latest input's availability. Age values are measured
 in monotonic milliseconds; SUNWARD_SESSION_AGE_UNKNOWN means no observation.
 The snapshot is best-effort, not an atomic simulation-state transaction.
 The immutable guest API integration snapshot is intentionally separate.
+
+## Running title version (0.4.9)
+
+SunwardTitleVersionV1 is distinct from legacy SunwardGameIdentityV1.
+Host::title_version() reads the optional ABI-1 get_title_version tail.
+SUNWARD_TITLE_PACKAGE_VERSION_KNOWN indicates that the package version
+matches an exact known guest BLAKE3 and the runtime observed ORIGIN.
+SUNWARD_TITLE_VERSION_PACKAGE_CATALOG identifies the source. If that bit
+is absent, report UNKNOWN even if the outer executable has a numeric
+VERSIONINFO. A missing or older callback is UNSUPPORTED, not permission
+to substitute the wrapper version. The query is read-only and available
+during the active Hook lifecycle. Schema 3 remains an outer-executable
+version gate for existing plugins, not a title-version check.

@@ -13,6 +13,7 @@
 
 #include <array>
 #include <cwchar>
+#include <cstring>
 #include <vector>
 
 namespace sunward::game_version {
@@ -102,6 +103,46 @@ std::wstring describe(const std::filesystem::path& executable, Version version) 
     } catch (...) {
         return L"Script Hook in-process game attachment: version check unavailable";
     }
+}
+
+SunwardTitleVersionV1 running_title(const SunwardGameIntegrationV1& integration) noexcept {
+    SunwardTitleVersionV1 result{};
+    result.size=sizeof(result);result.version=1;
+    if(integration.size<sizeof(integration)||integration.version!=SUNWARD_GAME_INTEGRATION_VERSION
+        ||!(integration.flags&SUNWARD_GAME_INTEGRATION_REPORT_COMPLETE))return result;
+    result.flags|=SUNWARD_TITLE_BUILD_KNOWN;
+    std::memcpy(result.build_blake3,integration.build_blake3,64);
+    if(!(integration.features&SUNWARD_GAME_FEATURE_ORIGIN_FRAME_CALLBACK))return result;
+    result.flags|=SUNWARD_TITLE_RUNNING_OBSERVED;
+    // The local package's appxmanifest.xml Identity and MicrosoftGame.Config
+    // Identity both declare 1.0.2.1 and name the same Scarlett title executable.
+    // The inner PE lacks VERSIONINFO. This is a package version, not a native
+    // runtime version query or an assertion of an official retail release.
+    // Only the independently measured exact inner guest hash authorizes it.
+    struct KnownTitle { const char* hash; uint16_t version[4]; };
+    static constexpr KnownTitle catalog[]={
+        {"95c24bede05a86a50481df15412d59dc117a6b949bc190ceff1084e4fb3a22f9",{1,0,2,1}}
+    };
+    for(const auto& item:catalog) {
+        if(std::strcmp(result.build_blake3,item.hash)!=0)continue;
+        std::memcpy(result.package_version,item.version,sizeof(result.package_version));
+        result.flags|=SUNWARD_TITLE_PACKAGE_VERSION_KNOWN;
+        result.source=SUNWARD_TITLE_VERSION_PACKAGE_CATALOG;
+        break;
+    }
+    return result;
+}
+
+std::wstring describe_title(const SunwardTitleVersionV1& title) {
+    const bool known=(title.flags&SUNWARD_TITLE_PACKAGE_VERSION_KNOWN)!=0;
+    auto line=std::wstring(L"Game version: ")+sdk::version_text(title.package_version,known);
+    if(known)line+=L" | Source: package manifests, exact running guest build match";
+    else if(!(title.flags&SUNWARD_TITLE_RUNNING_OBSERVED))
+        line+=L" | Reason: running guest identity not observed";
+    else line+=L" | Reason: no verified package-version mapping for guest build";
+    if(title.flags&SUNWARD_TITLE_BUILD_KNOWN)
+        line+=L" | Guest build BLAKE3: "+std::wstring(title.build_blake3,title.build_blake3+64);
+    return line;
 }
 
 } // namespace sunward::game_version

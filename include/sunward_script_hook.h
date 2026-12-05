@@ -15,8 +15,8 @@ enum SunwardStatus {
     SUNWARD_BUSY = 3, SUNWARD_IO_ERROR = 4, SUNWARD_NOT_READY = 5,
     SUNWARD_INTERNAL_ERROR = 6, SUNWARD_UNSUPPORTED = 7
 };
-#define SUNWARD_HOOK_VERSION 0x00040800u
-#define SUNWARD_HOOK_VERSION_TEXT L"0.4.8"
+#define SUNWARD_HOOK_VERSION 0x00040900u
+#define SUNWARD_HOOK_VERSION_TEXT L"0.4.9"
 #define SUNWARD_MODULE_NAME_CAPACITY 260u
 #define SUNWARD_TASK_QUEUE_CAPACITY 256u
 #define SUNWARD_TASKS_PER_FRAME 32u
@@ -29,6 +29,7 @@ enum SunwardCapability {
     SUNWARD_CAP_SERVICES_V2 = 1ull << 5,
     SUNWARD_CAP_GAME_IDENTITY = 1ull << 6,
     SUNWARD_CAP_GAME_INTEGRATION = 1ull << 7,
+    SUNWARD_CAP_TITLE_VERSION = 1ull << 8,
     SUNWARD_CAP_ENTITY = 1ull << 16,
     SUNWARD_CAP_PLAYER = 1ull << 17,
     SUNWARD_CAP_WORLD = 1ull << 18,
@@ -119,7 +120,8 @@ typedef struct SunwardModuleInfoV2 {
 } SunwardModuleInfoV2;
 typedef int32_t (__cdecl *SunwardGetStatsFn)(SunwardHookStatsV1*, uint32_t);
 typedef int32_t (__cdecl *SunwardMonitorControlFn)(uint32_t enabled);
-// Diagnostic identity of the selected title EXE, not proof of an official build.
+// Legacy diagnostic identity of the selected outer EXE. VERSION_KNOWN here
+// refers only to the outer EXE resource, NEVER to the running guest title version.
 enum SunwardGameIdentityFlag {
     SUNWARD_GAME_EXE_EXISTS = 1u, SUNWARD_GAME_VERSION_KNOWN = 2u,
     SUNWARD_GAME_RUNTIME_PATH = 4u
@@ -177,6 +179,25 @@ typedef struct SunwardGameIntegrationV1 {
 } SunwardGameIntegrationV1;
 typedef int32_t (__cdecl *SunwardGetGameIntegrationFn)(SunwardGameIntegrationV1*, uint32_t);
 
+// Running title identity; independent of the wrapper/engine VERSIONINFO.
+// A numeric package version is available only for an exact, documented guest
+// build match observed at the runtime's ORIGIN frame callback.
+enum SunwardTitleVersionFlag {
+    SUNWARD_TITLE_BUILD_KNOWN = 1u,
+    SUNWARD_TITLE_RUNNING_OBSERVED = 2u,
+    SUNWARD_TITLE_PACKAGE_VERSION_KNOWN = 4u
+};
+enum SunwardTitleVersionSource {
+    SUNWARD_TITLE_VERSION_UNKNOWN = 0u,
+    SUNWARD_TITLE_VERSION_PACKAGE_CATALOG = 1u
+};
+typedef struct SunwardTitleVersionV1 {
+    uint32_t size, version, flags, source;
+    uint16_t package_version[4];
+    char build_blake3[65];
+} SunwardTitleVersionV1;
+typedef int32_t (__cdecl *SunwardGetTitleVersionFn)(SunwardTitleVersionV1*, uint32_t);
+
 typedef struct SunwardScriptHostV1 {
     uint32_t size;
     uint32_t abi;
@@ -199,6 +220,8 @@ typedef struct SunwardScriptHostV1 {
     SunwardGetGameIdentityFn get_game_identity;
     // Optional ABI-1 tail: verified guest PE/import and runtime adapter snapshot.
     SunwardGetGameIntegrationFn get_game_integration;
+    // Optional ABI-1 tail: title package version matched to the running guest.
+    SunwardGetTitleVersionFn get_title_version;
 } SunwardScriptHostV1;
 typedef uint32_t (__cdecl *SunwardScriptAbiFn)(void);
 typedef int32_t (__cdecl *SunwardScriptInitFn)(const SunwardScriptHostV1*);
@@ -211,6 +234,7 @@ SUNWARD_API uint32_t __cdecl SunwardHookVersion(void);
 SUNWARD_API int32_t __cdecl SunwardHookPublishInput(const SunwardInputSnapshotV1* snapshot);
 SUNWARD_API int32_t __cdecl SunwardHookGetGameIdentity(SunwardGameIdentityV1* out, uint32_t out_size);
 SUNWARD_API int32_t __cdecl SunwardHookGetGameIntegration(SunwardGameIntegrationV1* out, uint32_t out_size);
+SUNWARD_API int32_t __cdecl SunwardHookGetTitleVersion(SunwardTitleVersionV1* out, uint32_t out_size);
 SUNWARD_API int32_t __cdecl SunwardHookGetStats(SunwardHookStatsV1* out, uint32_t out_size);
 SUNWARD_API int32_t __cdecl SunwardHookGetModuleInfo(uint32_t index, SunwardModuleInfoV1* out, uint32_t out_size);
 // Optional ABI-1 extension. The in-process runtime calls this before Init

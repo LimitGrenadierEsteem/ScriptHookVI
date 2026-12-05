@@ -112,7 +112,14 @@ void tests(const fs::path& fixture_executable, const fs::path& fixture_plugin) {
     REQUIRE(identity.file_version[0]==3 && identity.file_version[1]==6
         && identity.file_version[2]==1 && identity.file_version[3]==42);
     REQUIRE(SunwardHookGetGameIdentity(&identity,sizeof(identity)-1)==SUNWARD_INVALID_ARGUMENT);
+    SunwardTitleVersionV1 title{};
+    REQUIRE(SunwardHookGetTitleVersion(&title,sizeof(title))==SUNWARD_OK);
+    REQUIRE(title.flags==(SUNWARD_TITLE_BUILD_KNOWN|SUNWARD_TITLE_RUNNING_OBSERVED));
+    REQUIRE(title.source==SUNWARD_TITLE_VERSION_UNKNOWN);
+    REQUIRE(title.package_version[0]==0 && title.package_version[3]==0);
+    REQUIRE(SunwardHookGetTitleVersion(&title,sizeof(title)-1)==SUNWARD_INVALID_ARGUMENT);
     REQUIRE(SunwardHookShutdown() == SUNWARD_OK);
+    REQUIRE(SunwardHookGetTitleVersion(&title,sizeof(title))==SUNWARD_NOT_READY);
     REQUIRE(SunwardHookGetGameIdentity(&identity,sizeof(identity))==SUNWARD_NOT_READY);
     REQUIRE(SunwardHookGetGameIntegration(&observed,sizeof(observed))==SUNWARD_NOT_READY);
     auto log = log_text(fixture.root / L"ScriptHookVI.log");
@@ -120,7 +127,7 @@ void tests(const fs::path& fixture_executable, const fs::path& fixture_plugin) {
     assert_contains(log, "ExecutableFileVersion: 3.6.1.42");
     assert_contains(log, "ProductVersion: 3.6.1.42");
     assert_contains(log, "selected executable PE VERSIONINFO");
-    assert_contains(log, "Hook: 0.4.8");
+    assert_contains(log, "Hook: 0.4.9");
     assert_contains(log, "Guest build BLAKE3: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     assert_contains(log, "Imports=587/587 (HLE=93, Host=456, Title=38, Missing=0)");
     assert_contains(log, "Game/runtime API binding and adapter evidence:");
@@ -130,11 +137,34 @@ void tests(const fs::path& fixture_executable, const fs::path& fixture_plugin) {
     assert_contains(log, "Architecture: x64");
     assert_contains(log, "PID: ");
     assert_contains(log, "initialization OK");
-    assert_contains(log, "Script Hook VI 0.4.8 loaded");
+    assert_contains(log, "Script Hook VI 0.4.9 loaded");
     assert_contains(log, "Executable version compatibility: REJECTED");
     assert_contains(log, "Guest build compatibility: MATCH");
     assert_contains(log, "Script Hook VI SDK lifecycle example initialized");
     assert_contains(log, "Guest DLL dependencies: 1 modules");
+    assert_contains(log, "Game version: UNKNOWN");
+    // A verified guest version is independent of the outer fixture's 3.6.1.42.
+    strcpy_s(integration.build_blake3,"95c24bede05a86a50481df15412d59dc117a6b949bc190ceff1084e4fb3a22f9");
+    REQUIRE(SunwardHookConfigureGameIntegration(&integration)==SUNWARD_OK);
+    REQUIRE(SunwardHookInitialize(fixture.root.c_str())==SUNWARD_OK);
+    REQUIRE(SunwardHookGetTitleVersion(&title,sizeof(title))==SUNWARD_OK);
+    REQUIRE(title.flags==(SUNWARD_TITLE_BUILD_KNOWN|SUNWARD_TITLE_RUNNING_OBSERVED|SUNWARD_TITLE_PACKAGE_VERSION_KNOWN));
+    REQUIRE(title.source==SUNWARD_TITLE_VERSION_PACKAGE_CATALOG);
+    REQUIRE(title.package_version[0]==1 && title.package_version[1]==0
+        && title.package_version[2]==2 && title.package_version[3]==1);
+    REQUIRE(SunwardHookGetGameIdentity(&identity,sizeof(identity))==SUNWARD_OK);
+    REQUIRE(identity.file_version[0]==3 && identity.file_version[3]==42);
+    REQUIRE(SunwardHookShutdown()==SUNWARD_OK);
+    log=log_text(fixture.root/L"ScriptHookVI.log");
+    assert_contains(log,"Game version: 1.0.2.1 | Source: package manifests, exact running guest build match");
+    // Binding only does not prove that the matched guest is running.
+    integration.features &= ~SUNWARD_GAME_FEATURE_ORIGIN_FRAME_CALLBACK;
+    REQUIRE(SunwardHookConfigureGameIntegration(&integration)==SUNWARD_OK);
+    REQUIRE(SunwardHookInitialize(fixture.root.c_str())==SUNWARD_OK);
+    REQUIRE(SunwardHookGetTitleVersion(&title,sizeof(title))==SUNWARD_OK);
+    REQUIRE(title.flags==SUNWARD_TITLE_BUILD_KNOWN);
+    REQUIRE(title.source==SUNWARD_TITLE_VERSION_UNKNOWN);
+    REQUIRE(SunwardHookShutdown()==SUNWARD_OK);
 
     // Same root with an unversioned EXE: do not make up a game version.
     {
@@ -148,6 +178,8 @@ void tests(const fs::path& fixture_executable, const fs::path& fixture_plugin) {
     REQUIRE(SunwardHookInitialize(fixture.root.c_str()) == SUNWARD_OK);
     REQUIRE(SunwardHookGetGameIdentity(&identity,sizeof(identity))==SUNWARD_OK);
     REQUIRE(!(identity.flags & SUNWARD_GAME_VERSION_KNOWN));
+    REQUIRE(SunwardHookGetTitleVersion(&title,sizeof(title))==SUNWARD_OK);
+    REQUIRE(title.flags==0 && title.source==SUNWARD_TITLE_VERSION_UNKNOWN);
     REQUIRE(SunwardHookGetModuleInfo(0,&module,sizeof(module))==SUNWARD_OK);
     REQUIRE(module.state==SUNWARD_MODULE_GAME_VERSION_REJECTED && module.win32_error==0);
     REQUIRE(SunwardHookGetModuleInfo(1,&build_module,sizeof(build_module))==SUNWARD_OK);
