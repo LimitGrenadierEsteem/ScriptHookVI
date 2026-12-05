@@ -15,3 +15,5 @@
 
 #include <sunward/sdk/result.h>
 #include <sunward/sdk/input.h>
+
+#include <sunward/sdk/diagnostics.h>

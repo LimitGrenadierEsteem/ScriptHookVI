@@ -55,6 +55,14 @@ public:
         // The producer caps key records at 64; absence is inconclusive at capacity.
         return keys_may_be_truncated()?InputState::unknown:InputState::not_reported;
     }
+    // Returns unknown unless the captured source age is within the policy.
+    InputState key_fresh(uint32_t virtual_key,uint64_t max_age_ms=100) const noexcept {
+        return fresh(max_age_ms)?key(virtual_key):InputState::unknown;
+    }
+    InputState buttons_fresh(uint32_t compact_pad_index,uint32_t all_mask,
+        uint64_t max_age_ms=100) const noexcept {
+        return fresh(max_age_ms)?buttons(compact_pad_index,all_mask):InputState::unknown;
+    }
     InputState buttons(uint32_t compact_pad_index,uint32_t all_mask) const noexcept {
         constexpr uint32_t known=SUNWARD_PAD_MENU|SUNWARD_PAD_VIEW|SUNWARD_PAD_A|SUNWARD_PAD_B|
             SUNWARD_PAD_X|SUNWARD_PAD_Y|SUNWARD_PAD_UP|SUNWARD_PAD_DOWN|SUNWARD_PAD_LEFT|SUNWARD_PAD_RIGHT|

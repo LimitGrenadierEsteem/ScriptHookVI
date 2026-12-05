@@ -94,9 +94,10 @@ int wmain(int argc,wchar_t** argv){
     CHECK(run(L"api",L"Game version: UNKNOWN"));
     CHECK(run(L"input",L"GameInput sample observations: 0"));
     CHECK(run(L"status",L"Hook completed ticks:"));
+    CHECK(run(L"status",L"input source:"));
     CHECK(run(L"memory",L"Private commit:"));
     CHECK(run(L"uptime",L"Console uptime:"));
-    CHECK(run(L"version",L"Developer Console 0.4.14"));
+    CHECK(run(L"version",L"Developer Console 0.4.15"));
     CHECK(run(L"history",L"Recent commands:"));
     CHECK(run(L"bogus",L"Unknown command."));
     wchar_t current[513]{};
@@ -209,12 +210,12 @@ int wmain(int argc,wchar_t** argv){
     for(int i=0;i<80;++i){
         wchar_t transcript[16384]{};
         SendMessageW(output,WM_GETTEXT,16384,reinterpret_cast<LPARAM>(transcript));
-        if(std::wstring(transcript).find(L"Developer Console 0.4.14")!=std::wstring::npos)break;
+        if(std::wstring(transcript).find(L"Developer Console 0.4.15")!=std::wstring::npos)break;
         Sleep(10);
     }
     wchar_t transcript[16384]{};
     SendMessageW(output,WM_GETTEXT,16384,reinterpret_cast<LPARAM>(transcript));
-    CHECK(std::wstring(transcript).find(L"Developer Console 0.4.14")!=std::wstring::npos);
+    CHECK(std::wstring(transcript).find(L"Developer Console 0.4.15")!=std::wstring::npos);
     CHECK(type_text(L"hel"));
     CHECK(wait_input(L"hel"));
     CHECK(tap(VK_UP));

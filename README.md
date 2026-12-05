@@ -1,6 +1,6 @@
-# Script Hook VI 0.4.14 (ABI 1)
+# Script Hook VI 0.4.15 (ABI 1)
 
-> **Version 0.4.14.** Windows x64 Release build: 29 CTest checks passed, including a separate keyboard recheck. The runtime events test passed ten consecutive runs. The installed SDK package independently built and loaded an example ASI. The host and monitor were updated; a fresh 0.4.14 game-session check is pending. Private gameplay interfaces remain unverified. The separate runtime and game are not distributed here.
+> **Version 0.4.15.** Windows x64 Release build: all 30 CTest checks passed. The installed SDK package independently built and loaded both the standalone example and the example extracted from the quickstart guide. The preceding 0.4.14 session confirmed Hook initialization, game version, GameInput and Tick. Version 0.4.15 is built and tested in isolation; a fresh game-session check remains pending. Private gameplay interfaces remain unverified. The separate runtime and game are not distributed here.
 
 This independent checkout contains the ScriptHook host, SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
@@ -44,14 +44,15 @@ The ABI remains **1**; old ASIs remain compatible. The new
 using caller-supplied monotonic milliseconds. Plugins own their overlay window
 and renderer. No global keyboard hooks are installed by these controls.
 
-Quick setup: `find_package(SunwardSDK 0.4.14 CONFIG REQUIRED)` and
-`target_link_libraries(MyASI PRIVATE Sunward::SDK)`. Export
-`SunwardScriptAbi`, `SunwardScriptInit` and `SunwardScriptShutdown`. In Init
-construct a checked `sunward::sdk::Host`, read settings using
-`sunward::sdk::configuration::adjacent_path` and `read_value`, then create
-commented defaults using `create_if_missing`. Never read the INI every Tick.
+Quick setup:
 
-Complete walkthrough: [SDK developer guide](docs/sdk.md).
+    find_package(SunwardSDK 0.4.15 CONFIG REQUIRED)
+    sunward_add_plugin(MyASI SOURCES plugin.cpp)
+
+Include <sunward/sdk/sdk.h> and use SUNWARD_SDK_PLUGIN or
+SUNWARD_SDK_TICK_PLUGIN to generate the existing ABI-1 exports.
+Start with the [quickstart and API map](docs/quickstart.md).
+Read the full [SDK developer guide](docs/sdk.md) for lower-level contracts.
 Buildable example: [sdk_plugin.cpp](examples/sdk_plugin.cpp).
 Release verification: validation-0.4.5.md (internal record).
 Copyable configuration: [ScriptHookVI.ini.example](ScriptHookVI.ini.example).
@@ -624,3 +625,14 @@ the first Hook frame without an empty Tick callback. Input helpers report
 copied GameInput observations, never inferred gameplay actions or physical
 device identities. Full key lists can be truncated; absence is then UNKNOWN.
 Private gameplay interfaces remain unavailable.
+
+### Script Hook VI 0.4.15 - final SDK usability release
+
+Sunward SDK provides a read-only Diagnostics facade, explicit health states
+for Tick, input publications and producer sample freshness, bounded module
+lists with one sample generation, and fresh-input convenience methods.
+The built-in console uses the same diagnostic layer. The CMake function
+sunward_add_plugin creates an ASI linked to the SDK, with the correct
+suffix, C++ standard and MSVC runtime. The quickstart guide is included in
+the installable SDK package. ABI 1, all existing C exports and older SDK
+source interfaces remain unchanged. No new private gameplay native is claimed.

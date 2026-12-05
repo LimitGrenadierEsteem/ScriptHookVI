@@ -4,6 +4,7 @@
 #include "console.h"
 #include "../runtime_extensions.h"
 #include <sunward/sdk/game.h>
+#include <sunward/sdk/diagnostics.h>
 #include <windows.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -231,19 +232,13 @@ void show(State& s, HWND game) {
 
 void scripts(State& s) {
     const sunward::sdk::Host host(&diagnostic_callbacks);
-    SunwardHookStatsV1 stats{};
-    if(host.supports(SUNWARD_CAP_MODULE_DIAGNOSTICS)&&host.get_stats(stats)==SUNWARD_OK){
+    const auto list=sunward::sdk::Diagnostics(host).modules();
+    if(list){
+        const auto& snapshot=list.value;
+        const auto& stats=snapshot.counters;
         append(s,L"Managed ASI: "+std::to_wstring(stats.loaded)+L" loaded / "
             +std::to_wstring(stats.discovered)+L" discovered | rejected "+std::to_wstring(stats.rejected));
-        uint64_t generation=0;bool mixed=false;
-        constexpr uint32_t limit=64;
-        for(uint32_t i=0;i<std::min(stats.discovered,limit);++i){
-            SunwardModuleDiagnosticsV1 m{};
-            if(host.module_diagnostics(i,m)!=SUNWARD_OK){
-                append(s,L"Module snapshot unavailable; retry scripts.");return;
-            }
-            if(i==0)generation=m.generation;
-            else if(generation!=m.generation)mixed=true;
+        for(const auto& m:snapshot.records){
             const auto& r=m.info.v1;
             const auto version=sunward::sdk::version_text(m.pe_file_version,
                 (m.flags&SUNWARD_MODULE_PE_VERSION_KNOWN)!=0);
@@ -256,8 +251,13 @@ void scripts(State& s) {
             if(r.ticks)line+=L" | ticks "+std::to_wstring(r.ticks)+L" | max "+std::to_wstring(r.tick_max_us)+L" us";
             append(s,line);
         }
-        if(stats.discovered>limit)append(s,L"Output limited to 64 modules.");
-        if(mixed)append(s,L"Samples changed; rerun scripts for a fresh view.");
+        if(!snapshot.records.empty())
+            append(s,L"Module sample generation: "+std::to_wstring(snapshot.generation));
+        if(snapshot.truncated)append(s,L"Output limited to 64 modules.");
+        return;
+    }
+    if(list.code!=SUNWARD_UNSUPPORTED){
+        append(s,std::wstring(L"Module snapshot unavailable: ")+sunward::sdk::status_text(list.code)+L"; retry scripts.");
         return;
     }
     append(s,L"Managed diagnostics unavailable; listing mapped ASI only.");
@@ -322,14 +322,19 @@ void input_status(State& s) {
     else append(s,L"Input source unavailable or not yet observed.");
 }
 void session(State& s) {
-    SunwardHookStatsV3 stats{};
     const sunward::sdk::Host host(&diagnostic_callbacks);
-    if(host.get_stats(stats)!=SUNWARD_OK){append(s,L"Session telemetry unavailable.");return;}
+    const auto sampled=sunward::sdk::Diagnostics(host).session();
+    if(!sampled){append(s,L"Session telemetry unavailable.");return;}
+    const auto& health=sampled.value;
+    const auto& stats=health.stats;
     append(s,L"Hook completed ticks: "+std::to_wstring(stats.completed_ticks)
         +L" | input publications: "+std::to_wstring(stats.input_publications));
     const auto age=[](uint64_t value){return value==SUNWARD_SESSION_AGE_UNKNOWN?
         std::wstring(L"WAIT"):std::to_wstring(value)+L" ms";};
     append(s,L"Last Tick: "+age(stats.last_tick_age_ms)+L" | last input: "+age(stats.last_input_age_ms));
+    append(s,std::wstring(L"Frame: ")+sunward::sdk::health_text(health.frame_state())
+        +L" | input publication: "+sunward::sdk::health_text(health.publication_state())
+        +L" | input source: "+sunward::sdk::health_text(health.source_state()));
 }
 void memory(State& s) {
     PROCESS_MEMORY_COUNTERS_EX p{};

@@ -20,6 +20,9 @@ int main(){
     CHECK(input.available()&&input.new_sample()&&input.fresh(20)&&!input.fresh(19));
     CHECK(input.pad_count()==1&&input.key_count()==1&&!input.keys_may_be_truncated());
     CHECK(input.key(0x41)==InputState::held&&input.key(0x42)==InputState::not_reported);
+    CHECK(input.key_fresh(0x41,20)==InputState::held);
+    CHECK(input.key_fresh(0x41,19)==InputState::unknown);
+    CHECK(input.buttons_fresh(0,SUNWARD_PAD_A,19)==InputState::unknown);
     CHECK(input.key(0)==InputState::unknown&&input.key(256)==InputState::unknown);
     CHECK(input.buttons(0,SUNWARD_PAD_A|SUNWARD_PAD_X)==InputState::held);
     CHECK(input.buttons(0,SUNWARD_PAD_A|SUNWARD_PAD_B)==InputState::not_reported);

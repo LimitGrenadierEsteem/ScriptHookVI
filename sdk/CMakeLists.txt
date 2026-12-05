@@ -1,11 +1,12 @@
 cmake_minimum_required(VERSION 3.25)
-project(SunwardSDK VERSION 0.4.14 LANGUAGES CXX)
+project(SunwardSDK VERSION 0.4.15 LANGUAGES CXX)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "Sunward SDK requires Windows x64")
 endif()
 
 add_library(SunwardSDK STATIC ../src/sdk/configuration.cpp)
 add_library(Sunward::SDK ALIAS SunwardSDK)
+include("${CMAKE_CURRENT_SOURCE_DIR}/SunwardSDKPlugin.cmake")
 target_compile_features(SunwardSDK PUBLIC cxx_std_17)
 target_compile_definitions(SunwardSDK PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(SunwardSDK PUBLIC
@@ -36,9 +37,10 @@ install(EXPORT SunwardSDKTargets NAMESPACE Sunward::
 install(FILES
   "${CMAKE_CURRENT_BINARY_DIR}/SunwardSDKConfig.cmake"
   "${CMAKE_CURRENT_BINARY_DIR}/SunwardSDKConfigVersion.cmake"
+  "${CMAKE_CURRENT_SOURCE_DIR}/SunwardSDKPlugin.cmake"
   DESTINATION "${SUNWARD_SDK_CMAKE_DESTINATION}" COMPONENT ScriptHookSDK)
 install(FILES ../examples/sdk_plugin.cpp
   DESTINATION share/SunwardSDK/examples COMPONENT ScriptHookSDK)
 install(FILES ../examples/standalone/CMakeLists.txt
   DESTINATION share/SunwardSDK/examples/standalone COMPONENT ScriptHookSDK)
-install(FILES ../docs/sdk.md DESTINATION share/SunwardSDK COMPONENT ScriptHookSDK)
+install(FILES ../docs/sdk.md ../docs/quickstart.md DESTINATION share/SunwardSDK COMPONENT ScriptHookSDK)

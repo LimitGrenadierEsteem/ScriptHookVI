@@ -540,3 +540,30 @@ Host::extension(capability,name,major,minimum_minor,table,&Table::callback...)
 centralizes negotiation for C++ extension authors and clears failed output.
 Raw Host::query_api and existing ABI-1 calls remain supported. All native
 modules must be trusted; these checks are not a memory-safety sandbox.
+
+## Diagnostics and plugin build helper (0.4.15)
+
+Start with [the SDK quickstart](quickstart.md). Diagnostics(host) owns a
+copy of read-only callbacks. Construct during Init, then use from a worker
+only while the host DLL remains loaded; join workers before unloading.
+session() returns SessionHealth with frame_state(), publication_state()
+and source_state() (caller-supplied age limits, default 2500 ms).
+V3-only hosts return unknown source age instead of inventing a measurement.
+The state refers to Hook observations, not rendered frames.
+
+modules(limit=64) copies up to 256 records, checks the generation and
+reported discovery count, and returns BUSY instead of mixing generations.
+The returned counters are sampled independently of records. An empty
+successful result means no modules reported by that count sample.
+The records are owned values, not live registry pointers. Retry on a
+subsequent diagnostic refresh; never spin on the game thread.
+
+FrameInput::key_fresh and buttons_fresh return unknown when the sample
+age at capture is missing or above the given limit (default 100 ms).
+Existing key()/buttons() continue to describe the copied sample.
+
+sunward_add_plugin(Target SOURCES plugin.cpp [OUTPUT_NAME Name]) is
+available from add_subdirectory(sdk) and find_package(SunwardSDK).
+It links Sunward::SDK and configures a Windows ASI MODULE with static
+MSVC CRT. The helper does not install the plugin in a running game.
+Manual CMake targets and ABI exports remain valid.
