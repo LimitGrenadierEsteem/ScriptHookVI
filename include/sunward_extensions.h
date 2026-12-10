@@ -118,9 +118,9 @@ typedef struct SunwardConsoleApiV1 {
     SunwardRegisterConsoleCommandFn register_command;
 } SunwardConsoleApiV1;
 
-// Entity/Player/World/Script VM/Game Events names are reserved. They return NOT_READY and their
-// capabilities remain unset until a verified game adapter is available.
-// No game addresses, object layouts, or native function signatures are defined here.
+// Read-only Entity/Player/World contracts are in sunward_gameplay.h.
+// They return NOT_READY without a current runtime publication. Script VM and
+// native game events remain unavailable. No title addresses are exposed.
 
 #ifdef __cplusplus
 }
