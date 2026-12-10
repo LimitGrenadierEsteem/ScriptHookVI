@@ -1,6 +1,7 @@
 #include "host_internal.h"
 #include "runtime_extensions.h"
 #include "status_overlay.h"
+#include "gameplay_commands.h"
 #include <algorithm>
 #include <cmath>
 
@@ -118,8 +119,10 @@ extern "C" int32_t __cdecl SunwardHookTick(double dt) {
             context.finish();
         }
         publish_completed_tick(began, dispatched);
+        gameplay_commands::finish_frame(frame,true);
         return SUNWARD_OK;
     } catch (...) {
+        gameplay_commands::reset();
         // Do not unwind a C++ exception through the exported C ABI.
         // FrameScope and Gate release the frame and admission state.
         try { sunward::log::message(L"Hook Tick aborted after internal C++ exception"); }

@@ -1,4 +1,5 @@
 #include "sunward_gameplay_runtime.h"
+#include "sunward_gameplay_command_runtime.h"
 #include <windows.h>
 #include <filesystem>
 #include <cstring>
@@ -6,6 +7,18 @@
 #include <string>
 namespace fs=std::filesystem;
 #define CHECK(x) do { if(!(x)){std::cerr<<"FAIL: "<<#x<<"\n";return 1;} } while(0)
+namespace {
+struct Consumer { uint32_t calls=0;uint64_t last_ticket=0;bool reject=false;bool valid=true; };
+int32_t __cdecl execute(void* context,const SunwardRuntimeGameplayCommandV1* cmd){
+    auto& consumer=*static_cast<Consumer*>(context);
+    ++consumer.calls;
+    if(!cmd || cmd->size!=sizeof(*cmd) || cmd->version!=1 || cmd->kind!=SUNWARD_GAMEPLAY_COMMAND_SET_POSITION ||
+        cmd->lifetime_id!=10 || cmd->world_generation!=1 || cmd->ticket<=consumer.last_ticket ||
+        cmd->x!=4.0 || cmd->y!=5.0 || cmd->z!=6.0){consumer.valid=false;return SUNWARD_INTERNAL_ERROR;}
+    consumer.last_ticket=cmd->ticket;
+    return consumer.reject?SUNWARD_NOT_READY:SUNWARD_OK;
+}
+}
 int wmain(int argc,wchar_t** argv){
     CHECK(argc==2);
     const auto root=fs::temp_directory_path()/(L"sunward-gameplay-"+std::to_wstring(GetCurrentProcessId()));
@@ -35,13 +48,36 @@ int wmain(int argc,wchar_t** argv){
     entities[1]=duplicate;
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_OK);
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_BUSY);
+    SunwardGameplayCommandAdmissionV1 admission{};
+    admission.size=sizeof(admission);admission.version=1;
+    admission.supported_mask=SUNWARD_GAMEPLAY_COMMAND_MASK_POSITION;
+    admission.world_generation=1;
+    std::memcpy(admission.build_blake3,integration.build_blake3,65);
+    auto wrong_admission=admission;wrong_admission.world_generation=2;
+    CHECK(SunwardHookArmGameplayCommands(&wrong_admission)==SUNWARD_NOT_READY);
+    CHECK(SunwardHookArmGameplayCommands(&admission)==SUNWARD_OK);
+    CHECK(SunwardHookArmGameplayCommands(&admission)==SUNWARD_BUSY);
     CHECK(SunwardHookTick(0.016)==SUNWARD_OK);
+    SunwardGameplayDrainV1 drain{};
+    Consumer consumer{};
+    CHECK(SunwardHookDrainGameplayCommands(execute,&consumer,&drain,sizeof(drain))==SUNWARD_OK);
+    CHECK(consumer.valid && consumer.calls==SUNWARD_GAMEPLAY_COMMANDS_PER_MODULE);
+    CHECK(drain.executed==SUNWARD_GAMEPLAY_COMMANDS_PER_MODULE && !drain.rejected && !drain.failed);
+    CHECK(SunwardHookDrainGameplayCommands(execute,&consumer,&drain,sizeof(drain))==SUNWARD_NOT_READY);
     info.entity_count=1;entities[0].x=2.0;
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_OK);
+    CHECK(SunwardHookArmGameplayCommands(&admission)==SUNWARD_OK);
     CHECK(SunwardHookTick(0.016)==SUNWARD_OK);
+    // An undrained batch must expire on the next Tick.
     CHECK(SunwardHookTick(0.016)==SUNWARD_OK);
+    CHECK(SunwardHookDrainGameplayCommands(execute,&consumer,&drain,sizeof(drain))==SUNWARD_NOT_READY);
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_OK);
+    CHECK(SunwardHookArmGameplayCommands(&admission)==SUNWARD_OK);
     CHECK(SunwardHookTick(0.016)==SUNWARD_OK);
+    consumer.reject=true;
+    CHECK(SunwardHookDrainGameplayCommands(execute,&consumer,&drain,sizeof(drain))==SUNWARD_OK);
+    CHECK(consumer.valid && consumer.calls==SUNWARD_GAMEPLAY_COMMANDS_PER_MODULE+1);
+    CHECK(!drain.executed && drain.rejected==1 && !drain.failed);
     info.world_generation=2;
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_OK);
     CHECK(SunwardHookTick(0.016)==SUNWARD_OK);
@@ -54,6 +90,6 @@ int wmain(int argc,wchar_t** argv){
     CHECK(SunwardHookShutdown()==SUNWARD_OK);
     CHECK(success);
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_NOT_READY);
-    std::cout<<"Gameplay snapshots, stale handles, frame gap and world transition PASS\n";
+    std::cout<<"Gameplay snapshots, handles, command admission, quotas and drain PASS\n";
     return 0;
 }

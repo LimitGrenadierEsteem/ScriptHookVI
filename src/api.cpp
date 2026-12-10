@@ -1,6 +1,7 @@
 #include "host_internal.h"
 #include "runtime_extensions.h"
 #include "gameplay_bridge.h"
+#include "gameplay_commands.h"
 #include <algorithm>
 #include <cwchar>
 #include <cstring>
@@ -329,6 +330,8 @@ int32_t __cdecl query_api(void* context, const wchar_t* name, uint32_t major,
         const SunwardConsoleApiV1 table{{sizeof(table),1,0,0},register_console_command};
         std::memcpy(out,&table,sizeof(table));return SUNWARD_OK;
     }
+    if (wcscmp(name, SUNWARD_GAMEPLAY_COMMANDS_API_NAME) == 0)
+        return gameplay_commands::query(context, major, minimum_minor, out, out_size);
     if (wcscmp(name, SUNWARD_ENTITY_API_NAME) == 0
         || wcscmp(name, SUNWARD_PLAYER_API_NAME) == 0
         || wcscmp(name, SUNWARD_WORLD_API_NAME) == 0)

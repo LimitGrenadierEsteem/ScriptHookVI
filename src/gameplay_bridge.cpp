@@ -26,6 +26,18 @@ bool available() noexcept {
     const auto& frame = current_frame_context();
     return generation != 0 && frame.size != 0 && frame.frame == published_frame;
 }
+bool snapshot_matches(uint64_t frame,uint64_t world) noexcept {
+    return generation && frame && world && published_frame==frame && world_generation==world;
+}
+bool resolve_runtime(uint64_t frame,uint64_t world,SunwardEntityHandleV1 handle,uint64_t& lifetime) noexcept {
+    lifetime=0;
+    if(!snapshot_matches(frame,world) || !handle.id || handle.generation!=generation)return false;
+    const auto found=std::find_if(entries.begin(),entries.end(),
+        [&](const Entry& entry){return entry.value.handle.id==handle.id;});
+    if(found==entries.end())return false;
+    lifetime=found->lifetime;
+    return true;
+}
 int32_t read_entity(SunwardEntityHandleV1 handle, SunwardEntitySnapshotV1& out) noexcept {
     out = {};
     if (!available() || !handle.id || handle.generation != generation) return SUNWARD_NOT_READY;

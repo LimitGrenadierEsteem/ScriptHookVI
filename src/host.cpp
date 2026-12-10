@@ -6,6 +6,7 @@
 #include "game_version.h"
 #include "game_session.h"
 #include "gameplay_bridge.h"
+#include "gameplay_commands.h"
 #include "console/console.h"
 #include "sunward/sdk/configuration.h"
 #include "sunward/sdk/host.h"
@@ -394,7 +395,7 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
         reg.module_metrics.assign(paths.size(),{});
         extensions::reset();
         reset_stats();
-        reset_input_snapshot();gameplay::reset();
+        reset_input_snapshot();gameplay::reset();gameplay_commands::reset();
         for(size_t i=0;i<paths.size();++i){
             auto& r=reg.records[i];r.size=sizeof(r);r.state=SUNWARD_MODULE_DISCOVERED;
             wcsncpy_s(r.name,_countof(r.name),paths[i].filename().c_str(),_TRUNCATE);
@@ -482,7 +483,7 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
         clear_module_diagnostics();
         game_session::publish_identity({});
         game_session::publish_integration({});
-        reset_input_snapshot();gameplay::reset();
+        reset_input_snapshot();gameplay::reset();gameplay_commands::reset();
         sunward::log::close();
         owner.store(0,std::memory_order_release);
         return SUNWARD_INTERNAL_ERROR;
@@ -493,6 +494,6 @@ extern "C" int32_t __cdecl SunwardHookShutdown(){
     const auto thread=owner.load(std::memory_order_acquire);
     if(!thread)return quarantined.load()?SUNWARD_INTERNAL_ERROR:SUNWARD_NOT_READY;
     if(thread!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
-    sunward::console::stop();sunward::status_overlay::stop();extensions::stopping();clear_modules();extensions::reset();refresh_module_diagnostics(true);game_session::publish_identity({});game_session::publish_integration({});reset_input_snapshot();gameplay::reset();sunward::log::message(L"Script Hook shutdown");sunward::log::close();owner.store(0,std::memory_order_release);
+    sunward::console::stop();sunward::status_overlay::stop();extensions::stopping();clear_modules();extensions::reset();refresh_module_diagnostics(true);game_session::publish_identity({});game_session::publish_integration({});reset_input_snapshot();gameplay::reset();gameplay_commands::reset();sunward::log::message(L"Script Hook shutdown");sunward::log::close();owner.store(0,std::memory_order_release);
     return quarantined.load()?SUNWARD_INTERNAL_ERROR:SUNWARD_OK;
 }
