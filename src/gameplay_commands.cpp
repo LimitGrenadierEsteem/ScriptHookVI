@@ -1,6 +1,7 @@
 #include "gameplay_commands.h"
 #include "gameplay_bridge.h"
 #include "game_session.h"
+#include "native_adapter.h"
 #include "host_internal.h"
 #include <algorithm>
 #include <array>
@@ -87,6 +88,7 @@ int32_t arm(const SunwardGameplayCommandAdmissionV1* info) {
     constexpr uint32_t mask=SUNWARD_GAMEPLAY_COMMAND_MASK_POSITION|SUNWARD_GAMEPLAY_COMMAND_MASK_VELOCITY;
     if(!info || info->size<sizeof(*info) || info->version!=1 || info->reserved ||
         !info->supported_mask || (info->supported_mask&~mask))return SUNWARD_INVALID_ARGUMENT;
+    if(!native_adapter::writable(info->supported_mask))return SUNWARD_NOT_READY;
     const auto integration=game_session::integration();
     if(!integration.size || std::memcmp(info->build_blake3,integration.build_blake3,65)!=0)
         return SUNWARD_UNSUPPORTED;

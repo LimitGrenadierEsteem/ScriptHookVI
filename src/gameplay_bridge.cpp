@@ -2,6 +2,7 @@
 #include "sunward_gameplay_runtime.h"
 #include "host_internal.h"
 #include "game_session.h"
+#include "native_adapter.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -126,6 +127,7 @@ int32_t publish(const SunwardGameplayPublicationV1* info, const SunwardRuntimeEn
     if (!info || info->size < sizeof(*info) || info->version != 1 || info->reserved
         || !info->world_generation || info->entity_count > SUNWARD_GAMEPLAY_MAX_ENTITIES
         || (info->entity_count && !input)) return SUNWARD_INVALID_ARGUMENT;
+    if (!native_adapter::readable()) return SUNWARD_NOT_READY;
     const auto integration = game_session::integration();
     if (!integration.size || !(integration.flags & SUNWARD_GAME_INTEGRATION_REPORT_COMPLETE)
         || !(integration.features & SUNWARD_GAME_FEATURE_ORIGIN_FRAME_CALLBACK))

@@ -1,5 +1,7 @@
 #include "sunward_gameplay_runtime.h"
 #include "sunward_gameplay_command_runtime.h"
+#include "sunward_native_adapter.h"
+#include <thread>
 #include <windows.h>
 #include <filesystem>
 #include <cstring>
@@ -28,7 +30,7 @@ int wmain(int argc,wchar_t** argv){
     fs::copy_file(argv[1],module,fs::copy_options::overwrite_existing);
     SunwardGameIntegrationV1 integration{};
     integration.size=sizeof(integration);integration.version=SUNWARD_GAME_INTEGRATION_VERSION;
-    integration.flags=SUNWARD_GAME_INTEGRATION_REPORT_COMPLETE;
+    integration.flags=SUNWARD_GAME_INTEGRATION_REPORT_COMPLETE|SUNWARD_GAME_INTEGRATION_SYNTHETIC_FIXTURE;
     integration.machine=SUNWARD_GAME_MACHINE_X64;
     integration.features=SUNWARD_GAME_FEATURE_ORIGIN_FRAME_CALLBACK;
     integration.image_base=0x140000000ull;integration.image_size=0x10000;integration.entry_rva=0x1000;
@@ -41,6 +43,30 @@ int wmain(int argc,wchar_t** argv){
     info.world_generation=1;info.player_lifetime_id=10;
     std::memcpy(info.build_blake3,integration.build_blake3,65);
     SunwardRuntimeEntityV1 entities[2]={{10,1,0,1.0,0.0,0.0},{20,2,0,0.0,1.0,0.0}};
+    CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_NOT_READY);
+    SunwardNativeAdapterV1 adapter{}, status{};
+    CHECK(SunwardHookGetNativeAdapter(&status,sizeof(status))==SUNWARD_NOT_READY);
+    adapter.size=sizeof(adapter);adapter.version=1;adapter.revision=1;
+    adapter.source=SUNWARD_ADAPTER_SOURCE_SYNTHETIC;
+    adapter.evidence=SUNWARD_ADAPTER_WRITE_EVIDENCE;
+    adapter.supported_commands=SUNWARD_GAMEPLAY_COMMAND_MASK_POSITION;
+    std::memcpy(adapter.build_blake3,integration.build_blake3,65);
+    std::memset(adapter.evidence_sha256,'b',64);
+    auto invalid=adapter;invalid.evidence=SUNWARD_ADAPTER_READ_EVIDENCE;
+    CHECK(SunwardHookRegisterNativeAdapter(&invalid)==SUNWARD_NOT_READY);
+    invalid=adapter;invalid.build_blake3[0]='c';
+    CHECK(SunwardHookRegisterNativeAdapter(&invalid)==SUNWARD_UNSUPPORTED);
+    invalid=adapter;invalid.evidence_sha256[64]='c';
+    CHECK(SunwardHookRegisterNativeAdapter(&invalid)==SUNWARD_INVALID_ARGUMENT);
+    int32_t other=SUNWARD_OK;
+    std::thread worker([&]{other=SunwardHookRegisterNativeAdapter(&adapter);});worker.join();
+    CHECK(other==SUNWARD_WRONG_THREAD);
+    invalid=adapter;invalid.source=SUNWARD_ADAPTER_SOURCE_NATIVE;
+    CHECK(SunwardHookRegisterNativeAdapter(&invalid)==SUNWARD_NOT_READY);
+    CHECK(SunwardHookRegisterNativeAdapter(&adapter)==SUNWARD_OK);
+    CHECK(SunwardHookRegisterNativeAdapter(&adapter)==SUNWARD_BUSY);
+    CHECK(SunwardHookGetNativeAdapter(&status,sizeof(status))==SUNWARD_OK);
+    CHECK(status.source==SUNWARD_ADAPTER_SOURCE_SYNTHETIC && status.revision==1);
     auto wrong=info;wrong.build_blake3[0]='b';
     CHECK(SunwardHookPublishGameplaySnapshot(&wrong,entities)==SUNWARD_UNSUPPORTED);
     auto duplicate=entities[1];entities[1].lifetime_id=10;
@@ -53,6 +79,8 @@ int wmain(int argc,wchar_t** argv){
     admission.supported_mask=SUNWARD_GAMEPLAY_COMMAND_MASK_POSITION;
     admission.world_generation=1;
     std::memcpy(admission.build_blake3,integration.build_blake3,65);
+    auto unsupported=admission;unsupported.supported_mask=SUNWARD_GAMEPLAY_COMMAND_MASK_VELOCITY;
+    CHECK(SunwardHookArmGameplayCommands(&unsupported)==SUNWARD_NOT_READY);
     auto wrong_admission=admission;wrong_admission.world_generation=2;
     CHECK(SunwardHookArmGameplayCommands(&wrong_admission)==SUNWARD_NOT_READY);
     CHECK(SunwardHookArmGameplayCommands(&admission)==SUNWARD_OK);
@@ -89,7 +117,14 @@ int wmain(int argc,wchar_t** argv){
     FreeLibrary(fixture);
     CHECK(SunwardHookShutdown()==SUNWARD_OK);
     CHECK(success);
+    CHECK(SunwardHookGetNativeAdapter(&status,sizeof(status))==SUNWARD_NOT_READY);
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_NOT_READY);
-    std::cout<<"Gameplay snapshots, handles, command admission, quotas and drain PASS\n";
+    integration.flags=SUNWARD_GAME_INTEGRATION_REPORT_COMPLETE;
+    CHECK(SunwardHookConfigureGameIntegration(&integration)==SUNWARD_OK);
+    CHECK(SunwardHookInitialize(root.c_str())==SUNWARD_OK);
+    CHECK(SunwardHookRegisterNativeAdapter(&adapter)==SUNWARD_NOT_READY);
+    CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_NOT_READY);
+    CHECK(SunwardHookShutdown()==SUNWARD_OK);
+    std::cout<<"Gameplay snapshots, handles, adapter gating, command admission, quotas and drain PASS\n";
     return 0;
 }
