@@ -1,6 +1,8 @@
-# Script Hook VI 0.4.15 (ABI 1)
+# Script Hook VI 0.5.0 (ABI 1)
 
-> **Version 0.4.15.** Windows x64 Release build: all 30 CTest checks passed. The installed SDK package independently built and loaded both the standalone example and the example extracted from the quickstart guide. The preceding 0.4.14 session confirmed Hook initialization, game version, GameInput and Tick. Version 0.4.15 is built and tested in isolation; a fresh game-session check remains pending. Private gameplay interfaces remain unverified. The separate runtime and game are not distributed here.
+> **Version 0.5.0 (development).** Release build and regression acceptance are pending.
+>
+> **Previous version 0.4.15.** Windows x64 Release build: all 30 CTest checks passed. The installed SDK package independently built and loaded both the standalone example and the example extracted from the quickstart guide. The preceding 0.4.14 session confirmed Hook initialization, game version, GameInput and Tick. Version 0.4.15 is built and tested in isolation; a fresh game-session check remains pending. Private gameplay interfaces remain unverified. The separate runtime and game are not distributed here.
 
 This independent checkout contains the ScriptHook host, SDK, plugins, examples and test sources. It does not contain game binaries, game assets, proprietary PDBs, build artifacts, credentials, or internal runtime research/validation records. The host runtime must provide the documented callback bridge.
 
@@ -46,7 +48,7 @@ and renderer. No global keyboard hooks are installed by these controls.
 
 Quick setup:
 
-    find_package(SunwardSDK 0.4.15 CONFIG REQUIRED)
+    find_package(SunwardSDK 0.5.0 CONFIG REQUIRED)
     sunward_add_plugin(MyASI SOURCES plugin.cpp)
 
 Include <sunward/sdk/sdk.h> and use SUNWARD_SDK_PLUGIN or

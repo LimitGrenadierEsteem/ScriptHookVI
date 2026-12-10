@@ -4,6 +4,7 @@
 #include "status_overlay.h"
 #include "status_overlay_model.h"
 #include "game_version.h"
+#include "game_session.h"
 #include "console/console.h"
 #include "sunward/sdk/configuration.h"
 #include "sunward/sdk/host.h"
@@ -15,7 +16,6 @@
 static_assert(sizeof(SunwardGameIntegrationV1)==224,"Sunward game integration ABI layout");
 namespace {
 std::filesystem::path configured_game_executable;
-std::mutex game_identity_mutex;
 std::mutex module_diagnostics_mutex;
 std::vector<SunwardModuleDiagnosticsV1> module_diagnostics_snapshot;
 uint64_t diagnostics_generation=0, diagnostics_sample_ms=0;
@@ -55,23 +55,6 @@ std::wstring plugin_pe_version(size_t index){
     if(index>=module_diagnostics_snapshot.size())return L"UNKNOWN";
     const auto& m=module_diagnostics_snapshot[index];
     return sunward::sdk::version_text(m.pe_file_version,(m.flags&SUNWARD_MODULE_PE_VERSION_KNOWN)!=0);
-}
-SunwardGameIdentityV1 game_identity_snapshot{};
-std::mutex game_integration_mutex;
-SunwardGameIntegrationV1 game_integration_snapshot{};
-void publish_integration(const SunwardGameIntegrationV1& value) {
-    std::lock_guard<std::mutex> lock(game_integration_mutex);
-    game_integration_snapshot=value;
-}
-bool valid_hex(const char* value,size_t length,size_t maximum) noexcept {
-    if(!value)return false;
-    size_t n=0;
-    while(n<maximum&&value[n]) {
-        const unsigned char c=static_cast<unsigned char>(value[n]);
-        if(!((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')))return false;
-        ++n;
-    }
-    return n>=length&&n<maximum&&value[n]=='\0';
 }
 unsigned bit_count(uint64_t value) noexcept {
     unsigned count=0;while(value){count+=static_cast<unsigned>(value&1);value>>=1;}return count;
@@ -140,10 +123,6 @@ void log_game_integration(const SunwardGameIntegrationV1& info) noexcept {
     } catch(...) {
         sunward::log::message(L"Guest API integration report formatting failed");
     }
-}
-void publish_identity(SunwardGameIdentityV1 value) {
-    std::lock_guard<std::mutex> lock(game_identity_mutex);
-    game_identity_snapshot=value;
 }
 void log_plugin_compatibility(const sunward::ScriptSpec& spec, bool compatible,
     bool guest_identity_known, const SunwardGameIntegrationV1& integration,
@@ -243,51 +222,6 @@ SunwardScriptHostV1 api{
 using namespace sunward::host;
 extern "C" uint32_t __cdecl SunwardHookAbi(){return SUNWARD_SCRIPT_ABI;}
 extern "C" uint32_t __cdecl SunwardHookVersion(){return SUNWARD_HOOK_VERSION;}
-extern "C" int32_t __cdecl SunwardHookGetGameIdentity(SunwardGameIdentityV1* out,uint32_t out_size){
-    if(!out||out_size<sizeof(*out))return SUNWARD_INVALID_ARGUMENT;
-    std::lock_guard<std::mutex> lock(game_identity_mutex);
-    *out=game_identity_snapshot;
-    return out->size?SUNWARD_OK:SUNWARD_NOT_READY;
-}
-extern "C" int32_t __cdecl SunwardHookGetGameIntegration(SunwardGameIntegrationV1* out,uint32_t out_size){
-    if(!out||out_size<sizeof(*out))return SUNWARD_INVALID_ARGUMENT;
-    std::lock_guard<std::mutex> lock(game_integration_mutex);
-    *out=game_integration_snapshot;
-    return out->size?SUNWARD_OK:SUNWARD_NOT_READY;
-}
-extern "C" int32_t __cdecl SunwardHookGetTitleVersion(SunwardTitleVersionV1* out,uint32_t out_size){
-    if(!out||out_size<sizeof(*out))return SUNWARD_INVALID_ARGUMENT;
-    std::lock_guard<std::mutex> lock(game_integration_mutex);
-    *out={};
-    if(!owner.load(std::memory_order_acquire))return SUNWARD_NOT_READY;
-    *out=sunward::game_version::running_title(game_integration_snapshot);
-    return SUNWARD_OK;
-}
-extern "C" int32_t __cdecl SunwardHookConfigureGameIntegration(const SunwardGameIntegrationV1* info){
-    Gate gate;
-    if(!gate.acquired||owner.load(std::memory_order_acquire)
-        ||quarantined.load(std::memory_order_acquire))return SUNWARD_BUSY;
-    if(!info){publish_integration({});return SUNWARD_OK;}
-    if(info->size<sizeof(*info)||info->version!=SUNWARD_GAME_INTEGRATION_VERSION)return SUNWARD_INVALID_ARGUMENT;
-    const uint64_t main_sum=static_cast<uint64_t>(info->imports_hle)+info->imports_host
-        +info->imports_title+info->imports_missing;
-    const uint64_t dependency_sum=static_cast<uint64_t>(info->dependency_imports_hle)
-        +info->dependency_imports_host+info->dependency_imports_title
-        +info->dependency_imports_missing;
-    if(info->machine!=SUNWARD_GAME_MACHINE_X64||!info->image_base||!info->image_size
-        ||!(info->flags&SUNWARD_GAME_INTEGRATION_REPORT_COMPLETE)
-        ||!valid_hex(info->build_blake3,64,sizeof(info->build_blake3))
-        ||((info->flags&SUNWARD_GAME_INTEGRATION_CODEVIEW_PRESENT)
-            &&!valid_hex(info->codeview_key,32,sizeof(info->codeview_key)))
-        ||info->imports_total!=main_sum||info->dependency_imports_total!=dependency_sum
-        ||info->import_modules>4096||info->dependency_modules>4096
-        ||info->imports_total>1000000||info->dependency_imports_total>1000000)
-        return SUNWARD_INVALID_ARGUMENT;
-    auto copy=*info;copy.size=sizeof(copy);
-    for(auto& c:copy.build_blake3)if(c>='A'&&c<='F')c=static_cast<char>(c-'A'+'a');
-    publish_integration(copy);
-    return SUNWARD_OK;
-}
 extern "C" int32_t __cdecl SunwardHookGetStats(SunwardHookStatsV1* out,uint32_t out_size){
     if(!out||out_size<sizeof(*out))return SUNWARD_INVALID_ARGUMENT;
     *out={sizeof(*out),SUNWARD_SCRIPT_ABI,SUNWARD_HOOK_VERSION,discovered.load(),count.load(),rejected.load(),tick_active.load(),quarantined.load(),
@@ -429,18 +363,14 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
         if(obsolete_console_found)
             sunward::log::message(L"Legacy DeveloperConsole ASI ignored; console is built into ScriptHookVI.dll");
         const auto game = sunward::game_version::inspect(executable);
-        publish_identity(sunward::game_version::identity(executable,game,!configured_game_executable.empty()));
+        game_session::publish_identity(sunward::game_version::identity(executable,game,!configured_game_executable.empty()));
         sunward::log::message(configured_game_executable.empty()
             ? L"Game identity path: legacy GTA6.exe fallback"
             : L"Game identity path: runtime-selected executable");
         const auto version_line = sunward::game_version::describe(executable, game);
         sunward::log::message(version_line.c_str());
         log_host_capabilities();
-        SunwardGameIntegrationV1 integration{};
-        {
-            std::lock_guard<std::mutex> lock(game_integration_mutex);
-            integration=game_integration_snapshot;
-        }
+        const auto integration = game_session::integration();
         if(integration.size){
             log_game_integration(integration);
         } else {
@@ -549,8 +479,8 @@ extern "C" int32_t __cdecl SunwardHookInitialize(const wchar_t* game_directory){
         if(owner.load())clear_modules();
         extensions::reset();
         clear_module_diagnostics();
-        publish_identity({});
-        publish_integration({});
+        game_session::publish_identity({});
+        game_session::publish_integration({});
         reset_input_snapshot();
         sunward::log::close();
         owner.store(0,std::memory_order_release);
@@ -562,6 +492,6 @@ extern "C" int32_t __cdecl SunwardHookShutdown(){
     const auto thread=owner.load(std::memory_order_acquire);
     if(!thread)return quarantined.load()?SUNWARD_INTERNAL_ERROR:SUNWARD_NOT_READY;
     if(thread!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
-    sunward::console::stop();sunward::status_overlay::stop();extensions::stopping();clear_modules();extensions::reset();refresh_module_diagnostics(true);publish_identity({});publish_integration({});reset_input_snapshot();sunward::log::message(L"Script Hook shutdown");sunward::log::close();owner.store(0,std::memory_order_release);
+    sunward::console::stop();sunward::status_overlay::stop();extensions::stopping();clear_modules();extensions::reset();refresh_module_diagnostics(true);game_session::publish_identity({});game_session::publish_integration({});reset_input_snapshot();sunward::log::message(L"Script Hook shutdown");sunward::log::close();owner.store(0,std::memory_order_release);
     return quarantined.load()?SUNWARD_INTERNAL_ERROR:SUNWARD_OK;
 }
