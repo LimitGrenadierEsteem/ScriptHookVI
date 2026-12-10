@@ -12,6 +12,7 @@ namespace sunward::host::gameplay {
 namespace {
 struct Entry { uint64_t lifetime; SunwardEntitySnapshotV1 value; };
 std::vector<Entry> entries;
+SunwardGameplayLifecycleStatsV1 lifecycle{};
 uint64_t generation = 0, generation_counter = 0, id_counter = 0;
 uint64_t world_generation = 0, published_frame = 0, player_lifetime = 0;
 auto find_lifetime(const std::vector<Entry>& source, uint64_t id) {
@@ -21,6 +22,7 @@ auto find_lifetime(const std::vector<Entry>& source, uint64_t id) {
 }
 void reset() noexcept {
     entries.clear();
+    lifecycle={};
     generation = world_generation = published_frame = player_lifetime = 0;
 }
 bool available() noexcept {
@@ -145,6 +147,7 @@ int32_t publish(const SunwardGameplayPublicationV1* info, const SunwardRuntimeEn
     if (!continuity && generation_counter == UINT64_MAX) return SUNWARD_INTERNAL_ERROR;
     const auto next_generation = continuity ? generation : generation_counter + 1;
     auto next_id = id_counter;
+    uint64_t retained=0;
     std::vector<Entry> next;
     next.reserve(info->entity_count);
     for (uint32_t i = 0; i < info->entity_count; ++i) {
@@ -156,6 +159,7 @@ int32_t publish(const SunwardGameplayPublicationV1* info, const SunwardRuntimeEn
             const auto prior = find_lifetime(entries, item.lifetime_id);
             if (prior != entries.end() && prior->lifetime == item.lifetime_id)
                 id = prior->value.handle.id;
+            if(id)++retained;
         }
         if (!id) {
             if (next_id == UINT64_MAX) return SUNWARD_INTERNAL_ERROR;
@@ -175,6 +179,12 @@ int32_t publish(const SunwardGameplayPublicationV1* info, const SunwardRuntimeEn
         if (player == next.end() || player->lifetime != info->player_lifetime_id)
             return SUNWARD_INVALID_ARGUMENT;
     }
+    // Counters describe the exposed snapshot set only; do not infer native frees.
+    ++lifecycle.publications;
+    lifecycle.admitted+=next.size()-retained;
+    lifecycle.retained+=retained;
+    lifecycle.retired+=entries.size()-retained;
+    if(generation && !continuity)++lifecycle.discontinuities;
     entries.swap(next);
     generation = next_generation;
     generation_counter = next_generation;
@@ -182,6 +192,10 @@ int32_t publish(const SunwardGameplayPublicationV1* info, const SunwardRuntimeEn
     world_generation = info->world_generation;
     published_frame = next_frame;
     player_lifetime = info->player_lifetime_id;
+    lifecycle.size=sizeof(lifecycle);lifecycle.version=1;
+    lifecycle.active_entities=static_cast<uint32_t>(entries.size());
+    lifecycle.generation=generation;lifecycle.frame=published_frame;
+    lifecycle.world_generation=world_generation;
     return SUNWARD_OK;
 }
 }
@@ -195,4 +209,16 @@ extern "C" int32_t __cdecl SunwardHookPublishGameplaySnapshot(
     if (thread != GetCurrentThreadId()) return SUNWARD_WRONG_THREAD;
     try { return gameplay::publish(info, entities); }
     catch (...) { return SUNWARD_INTERNAL_ERROR; }
+}
+
+extern "C" int32_t __cdecl SunwardHookGetGameplayLifecycleStats(SunwardGameplayLifecycleStatsV1* out,uint32_t size){
+    using namespace sunward::host;
+    if(!out || size<sizeof(*out))return SUNWARD_INVALID_ARGUMENT;
+    *out={};
+    Gate gate;if(!gate.acquired)return SUNWARD_BUSY;
+    const auto thread=owner.load(std::memory_order_acquire);
+    if(!thread)return SUNWARD_NOT_READY;
+    if(thread!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
+    *out=gameplay::lifecycle;
+    return out->size?SUNWARD_OK:SUNWARD_NOT_READY;
 }

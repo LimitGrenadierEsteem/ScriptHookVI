@@ -25,10 +25,20 @@ typedef struct SunwardNativeAdapterV1 {
 // Register once per initialized session, before the first Tick/snapshot.
 // No addresses or executable callbacks are retained by the registration.
 // Native evidence must be reviewed independently by the runtime owner.
-// V0.5.3 admits only explicitly marked synthetic fixture sessions. Native
-// registration remains disabled until a reviewed production profile exists.
+// V0.5.4 admits only explicitly marked synthetic fixture sessions or
+// independently approved compiled production profiles. No production profile is approved.
 SUNWARD_API int32_t __cdecl SunwardHookRegisterNativeAdapter(const SunwardNativeAdapterV1*);
 SUNWARD_API int32_t __cdecl SunwardHookGetNativeAdapter(SunwardNativeAdapterV1*, uint32_t);
+#define SUNWARD_ADAPTER_PROFILE_UNKNOWN 0u
+#define SUNWARD_ADAPTER_PROFILE_RESEARCH_ONLY 1u
+#define SUNWARD_ADAPTER_PROFILE_APPROVED 2u
+typedef struct SunwardNativeAdapterStatusV1 {
+    uint32_t size, version, profile_state, registered_source;
+    uint32_t approved_evidence, approved_commands, missing_read_evidence, missing_write_evidence;
+    char build_blake3[65];
+} SunwardNativeAdapterStatusV1;
+// Owner-thread status; no authorization and no native addresses.
+SUNWARD_API int32_t __cdecl SunwardHookGetNativeAdapterStatus(SunwardNativeAdapterStatusV1*,uint32_t);
 #ifdef __cplusplus
 }
 #endif

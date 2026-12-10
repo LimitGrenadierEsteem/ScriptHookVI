@@ -1,4 +1,4 @@
-# Sunward SDK 0.5.3 - quickstart
+# Sunward SDK 0.5.5 - quickstart
 
 Windows x64, C++17, MSVC 2022 and CMake 3.25+. Use the umbrella header
 <sunward/sdk/sdk.h>. The SDK does not require game binaries or a Hook import
@@ -11,7 +11,7 @@ Create CMakeLists.txt:
 
     cmake_minimum_required(VERSION 3.25)
     project(MyPlugin LANGUAGES CXX)
-    find_package(SunwardSDK 0.5.3 CONFIG REQUIRED)
+    find_package(SunwardSDK 0.5.5 CONFIG REQUIRED)
     sunward_add_plugin(MyPlugin SOURCES plugin.cpp)
 
 Create plugin.cpp:

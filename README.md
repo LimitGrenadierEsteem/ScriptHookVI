@@ -1,6 +1,10 @@
-# Script Hook VI 0.5.3 (ABI 1)
+# Script Hook VI 0.5.5 (ABI 1)
 
-> **Version 0.5.3 (development).** Windows x64 Release DLL built; native adapter registration and evidence gating added. Production adapter admission remains disabled pending independent title ABI verification. Only explicitly marked synthetic fixture sessions may register an adapter. Full regression after admission hardening: 30 passed, 1 skipped (Developer Console keyboard), 0 failed.
+> **Version 0.5.5 (development).** Windows x64 Release DLL built; CTest: 30 passed, 1 skipped, 0 failed. Runtime ORIGIN observation and integration-report consistency diagnostics implemented in the separate engine checkout. Cargo check and 2 isolated Rust observation tests passed. Live execution with the new Runtime is not yet verified; original gameplay admission remains disabled.
+>
+> **Previous version 0.5.4 (development).** Windows x64 Release DLL built; CTest: 30 passed, 1 skipped (Developer Console keyboard), 0 failed. Build-pinned profile registry and exposed-handle lifecycle diagnostics added. No production native gameplay profile is approved.
+>
+> **Previous version 0.5.3 (development).** Windows x64 Release DLL built; native adapter registration and evidence gating added. Production adapter admission remains disabled pending independent title ABI verification. Only explicitly marked synthetic fixture sessions may register an adapter. Full regression after admission hardening: 30 passed, 1 skipped (Developer Console keyboard), 0 failed.
 >
 > **Previous version 0.5.2 (development).** Windows x64 Release DLL built; CTest: 30 passed, 1 skipped (Developer Console keyboard), 0 failed. Gameplay commands are validated with a synthetic runtime adapter; original title gameplay ABI and live execution remain unverified.
 >
@@ -50,7 +54,7 @@ and renderer. No global keyboard hooks are installed by these controls.
 
 Quick setup:
 
-    find_package(SunwardSDK 0.5.3 CONFIG REQUIRED)
+    find_package(SunwardSDK 0.5.5 CONFIG REQUIRED)
     sunward_add_plugin(MyASI SOURCES plugin.cpp)
 
 Include <sunward/sdk/sdk.h> and use SUNWARD_SDK_PLUGIN or

@@ -22,6 +22,14 @@ typedef struct SunwardGameplayPublicationV1 {
 // accepted snapshot. This is not a security sandbox for in-process ASIs.
 SUNWARD_API int32_t __cdecl SunwardHookPublishGameplaySnapshot(
     const SunwardGameplayPublicationV1*, const SunwardRuntimeEntityV1*);
+// Observation of published snapshots, NOT native creation/destruction events.
+// Retirement means a handle left the exposed set or its generation expired.
+typedef struct SunwardGameplayLifecycleStatsV1 {
+    uint32_t size, version, active_entities, reserved;
+    uint64_t publications, admitted, retained, retired, discontinuities;
+    uint64_t generation, frame, world_generation;
+} SunwardGameplayLifecycleStatsV1;
+SUNWARD_API int32_t __cdecl SunwardHookGetGameplayLifecycleStats(SunwardGameplayLifecycleStatsV1*,uint32_t);
 #ifdef __cplusplus
 }
 #endif

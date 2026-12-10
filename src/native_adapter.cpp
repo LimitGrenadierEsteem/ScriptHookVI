@@ -1,4 +1,5 @@
 #include "native_adapter.h"
+#include "adapter_profiles.h"
 #include "host_internal.h"
 #include "game_session.h"
 #include <cstring>
@@ -43,11 +44,31 @@ int32_t register_adapter(const SunwardNativeAdapterV1* info) {
     if(std::memcmp(info->build_blake3,integration.build_blake3,65)!=0)return SUNWARD_UNSUPPORTED;
     // A caller-supplied digest/bitmask is an attestation, not proof.
     // No original title adapter has passed independent review yet.
-    if(info->source==SUNWARD_ADAPTER_SOURCE_NATIVE)return SUNWARD_NOT_READY;
-    if(!(integration.flags&SUNWARD_GAME_INTEGRATION_SYNTHETIC_FIXTURE))
+    if(info->source==SUNWARD_ADAPTER_SOURCE_NATIVE){
+        if((integration.flags&SUNWARD_GAME_INTEGRATION_SYNTHETIC_FIXTURE) ||
+            !adapter_profiles::permits(*info))return SUNWARD_NOT_READY;
+    }else if(!(integration.flags&SUNWARD_GAME_INTEGRATION_SYNTHETIC_FIXTURE))
         return SUNWARD_NOT_READY;
     registered=*info;
     registered.size=sizeof(registered);
+    return SUNWARD_OK;
+}
+int32_t status(SunwardNativeAdapterStatusV1& out) {
+    const auto integration=game_session::integration();
+    if(!integration.size)return SUNWARD_NOT_READY;
+    out={};out.size=sizeof(out);out.version=1;
+    std::memcpy(out.build_blake3,integration.build_blake3,65);
+    const auto* profile=adapter_profiles::find(integration.build_blake3);
+    if(profile){
+        out.profile_state=static_cast<uint32_t>(profile->state);
+        if(profile->state==adapter_profiles::State::Approved){
+            out.approved_evidence=profile->evidence;
+            out.approved_commands=profile->commands;
+        }
+    }
+    out.registered_source=registered.source;
+    out.missing_read_evidence=SUNWARD_ADAPTER_READ_EVIDENCE&~out.approved_evidence;
+    out.missing_write_evidence=SUNWARD_ADAPTER_WRITE_EVIDENCE&~out.approved_evidence;
     return SUNWARD_OK;
 }
 int32_t get(SunwardNativeAdapterV1& out) noexcept {
@@ -72,4 +93,15 @@ extern "C" int32_t __cdecl SunwardHookGetNativeAdapter(SunwardNativeAdapterV1* o
     if(!thread)return SUNWARD_NOT_READY;
     if(thread!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
     return native_adapter::get(*out);
+}
+
+extern "C" int32_t __cdecl SunwardHookGetNativeAdapterStatus(SunwardNativeAdapterStatusV1* out,uint32_t size){
+    using namespace sunward::host;
+    if(!out || size<sizeof(*out))return SUNWARD_INVALID_ARGUMENT;
+    *out={};
+    Gate gate;if(!gate.acquired)return SUNWARD_BUSY;
+    const auto thread=owner.load(std::memory_order_acquire);
+    if(!thread)return SUNWARD_NOT_READY;
+    if(thread!=GetCurrentThreadId())return SUNWARD_WRONG_THREAD;
+    try{return native_adapter::status(*out);}catch(...){return SUNWARD_INTERNAL_ERROR;}
 }

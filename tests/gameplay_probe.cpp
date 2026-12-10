@@ -46,6 +46,10 @@ int wmain(int argc,wchar_t** argv){
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_NOT_READY);
     SunwardNativeAdapterV1 adapter{}, status{};
     CHECK(SunwardHookGetNativeAdapter(&status,sizeof(status))==SUNWARD_NOT_READY);
+    SunwardNativeAdapterStatusV1 profile{};
+    CHECK(SunwardHookGetNativeAdapterStatus(&profile,sizeof(profile))==SUNWARD_OK);
+    CHECK(profile.profile_state==SUNWARD_ADAPTER_PROFILE_UNKNOWN && profile.registered_source==0);
+    CHECK(profile.missing_read_evidence==SUNWARD_ADAPTER_READ_EVIDENCE);
     adapter.size=sizeof(adapter);adapter.version=1;adapter.revision=1;
     adapter.source=SUNWARD_ADAPTER_SOURCE_SYNTHETIC;
     adapter.evidence=SUNWARD_ADAPTER_WRITE_EVIDENCE;
@@ -109,6 +113,10 @@ int wmain(int argc,wchar_t** argv){
     info.world_generation=2;
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_OK);
     CHECK(SunwardHookTick(0.016)==SUNWARD_OK);
+    SunwardGameplayLifecycleStatsV1 life{};
+    CHECK(SunwardHookGetGameplayLifecycleStats(&life,sizeof(life))==SUNWARD_OK);
+    CHECK(life.publications==4 && life.admitted==4 && life.retained==1 && life.retired==3);
+    CHECK(life.discontinuities==2 && life.active_entities==1 && life.frame==5 && life.world_generation==2);
     HMODULE fixture=LoadLibraryW(module.c_str());
     CHECK(fixture);
     using Result=uint32_t(__cdecl*)();
@@ -120,9 +128,16 @@ int wmain(int argc,wchar_t** argv){
     CHECK(SunwardHookGetNativeAdapter(&status,sizeof(status))==SUNWARD_NOT_READY);
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_NOT_READY);
     integration.flags=SUNWARD_GAME_INTEGRATION_REPORT_COMPLETE;
+    std::memcpy(integration.build_blake3,"b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93",65);
+    std::memcpy(adapter.build_blake3,integration.build_blake3,65);
     CHECK(SunwardHookConfigureGameIntegration(&integration)==SUNWARD_OK);
     CHECK(SunwardHookInitialize(root.c_str())==SUNWARD_OK);
+    CHECK(SunwardHookGetNativeAdapterStatus(&profile,sizeof(profile))==SUNWARD_OK);
+    CHECK(profile.profile_state==SUNWARD_ADAPTER_PROFILE_RESEARCH_ONLY && !profile.approved_evidence && !profile.approved_commands);
     CHECK(SunwardHookRegisterNativeAdapter(&adapter)==SUNWARD_NOT_READY);
+    adapter.source=SUNWARD_ADAPTER_SOURCE_NATIVE;
+    CHECK(SunwardHookRegisterNativeAdapter(&adapter)==SUNWARD_NOT_READY);
+    CHECK(SunwardHookGetGameplayLifecycleStats(&life,sizeof(life))==SUNWARD_NOT_READY);
     CHECK(SunwardHookPublishGameplaySnapshot(&info,entities)==SUNWARD_NOT_READY);
     CHECK(SunwardHookShutdown()==SUNWARD_OK);
     std::cout<<"Gameplay snapshots, handles, adapter gating, command admission, quotas and drain PASS\n";
