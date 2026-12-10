@@ -1,6 +1,10 @@
-# Script Hook VI 0.5.5 (ABI 1)
+# Script Hook VI 0.5.7 (ABI 1)
 
-> **Version 0.5.5 (development).** Windows x64 Release DLL built; CTest: 30 passed, 1 skipped, 0 failed. Runtime ORIGIN observation and integration-report consistency diagnostics implemented in the separate engine checkout. Cargo check and 2 isolated Rust observation tests passed. Live execution with the new Runtime is not yet verified; original gameplay admission remains disabled.
+> **Version 0.5.7 (development).** Windows x64 Release DLL built; CTest 30 passed, 1 skipped, 0 failed. Explicit --extra-library selection restored live activation: 0.5.7 initialization, first ORIGIN, first Tick, input and loader/Hook report consistency confirmed (PID 15108). Session subsequently ended with DEVICE_HUNG; native gameplay ABI remains unverified. Evidence parser: 5 tests passed. Local evidence: build/live-acceptance/20261210T203322Z.
+>
+> **Previous version 0.5.6 (development).** Windows x64 Release DLL built; CTest: 30 passed, 1 skipped, 0 failed. Instrumented Scarlett debug executable built. Two bounded live attempts (0.5.5 and 0.5.6) resolved title imports but did not produce fresh Hook initialization or ORIGIN observations. Production native gameplay remains unverified. Local evidence: build/live-acceptance/20261210T202209Z and 20261210T202756Z.
+>
+> **Previous version 0.5.5 (development).** Windows x64 Release DLL built; CTest: 30 passed, 1 skipped, 0 failed. Runtime ORIGIN observation and integration-report consistency diagnostics implemented in the separate engine checkout. Cargo check and 2 isolated Rust observation tests passed. Live execution with the new Runtime is not yet verified; original gameplay admission remains disabled.
 >
 > **Previous version 0.5.4 (development).** Windows x64 Release DLL built; CTest: 30 passed, 1 skipped (Developer Console keyboard), 0 failed. Build-pinned profile registry and exposed-handle lifecycle diagnostics added. No production native gameplay profile is approved.
 >
@@ -54,7 +58,7 @@ and renderer. No global keyboard hooks are installed by these controls.
 
 Quick setup:
 
-    find_package(SunwardSDK 0.5.5 CONFIG REQUIRED)
+    find_package(SunwardSDK 0.5.7 CONFIG REQUIRED)
     sunward_add_plugin(MyASI SOURCES plugin.cpp)
 
 Include <sunward/sdk/sdk.h> and use SUNWARD_SDK_PLUGIN or
